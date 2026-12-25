@@ -378,3 +378,19 @@ test('AI 摘要改用台灣電信用語，失敗時採用規則建議', async ()
   const failed = await summary(async () => { throw new Error('quota'); });
   assert.equal(failed.a, failed.g);
 });
+test('AI 摘要含停機、斷電或重新啟動類建議時，改用規則建議', async () => {
+  const summary = async (response) => {
+    const s = setup({ AI: { run: async () => ({ response }) } });
+    await s.deliver(hook('Power Supply Failure', T0));
+    return s.DB.raw.prepare('SELECT ai_summary a, suggestion g FROM incidents').get();
+  };
+  for (const text of ['1. 立即停止所有電信設備的運作。', '關閉電源供應器 PDU01 的主電源。', '維修後重新啟動電信設備。']) {
+    const r = await summary(text);
+    assert.equal(r.a, r.g, text);
+  }
+  for (const text of ['傳輸中斷，請檢查市電與電池備援。', '請勿關閉設備電源，先確認市電。', '基地台服務中斷，請確認供電狀態。']) assert.equal((await summary(text)).a, text);
+});
+test('停機類建議的判斷式在前後端一致', () => {
+  const body = (path) => readFileSync(root + path, 'utf8').match(/function isDisruptive\(text\) \{[\s\S]*?\n\}/)[0];
+  assert.equal(body('dist/index.html'), body('workers/lib/ai.js'));
+});

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1f3d'/%3E%3Cpath d='M6 17h5l3-8 5 15 3-7h4' fill='none' stroke='%23f59e0b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>OSS 告警智慧分析平台 | ALAAKITA</title>
 <style>
 :root {
@@ -95,6 +96,7 @@ input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; marg
 .hbar .tr { flex: 1; background: var(--border); border-radius: 4px; height: 12px; overflow: hidden; }
 .hbar .tr i { display: block; height: 100%; background: var(--accent); }
 .hbar .ct { width: 28px; text-align: right; font-size: 12px; color: var(--muted); }
+.nw { white-space: nowrap; }
 .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
 .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
 .empty .btn { margin-top: 12px; }
@@ -242,6 +244,7 @@ function el(id) { return document.getElementById(id); }
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function tw(ts) { return new Date(ts * 1000 + 8 * 3600 * 1000); }
 function fmt(ts) { var d = tw(ts); return pad(d.getUTCMonth() + 1) + '/' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+function fmtD(ts) { var d = tw(ts); return d.getUTCFullYear() + '/' + pad(d.getUTCMonth() + 1) + '/' + pad(d.getUTCDate()); }
 function fmtT(ts) { var d = tw(ts); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()); }
 function now() { return Math.floor(Date.now() / 1000); }
 function rel(ts) { var m = Math.max(0, Math.floor((now() - ts) / 60)); if (m < 60) return m + ' 分鐘前'; var h = Math.floor(m / 60); if (h < 48) return h + ' 小時前'; return Math.floor(h / 24) + ' 天前'; }
@@ -255,13 +258,29 @@ function parts(t) {
   return { main: p[0], sub: p.slice(1).map(function (x) { return /^x\d+$/.test(x) ? x.slice(1) + ' 次' : x; }).join(' · ') };
 }
 function titleHtml(t) { var p = parts(t); return esc(p.main) + (p.sub ? '<span class="sub">' + esc(p.sub) + '</span>' : ''); }
-// AI 摘要：把模型輸出的 * 條列轉成清單
+// 可能影響服務的動作不得由 AI 摘要提出；判斷式須與 workers/lib/ai.js 一致
+function isDisruptive(text) {
+  var re = /(?:停止|關閉|切斷|斷開|停用|拔除)[^，。；]{0,12}(?:設備|電源|供電|系統|服務|基地台|主機|運作|供應)|關機|重啟|重新啟動|重開機|(?:立即|先)停機/g, m;
+  while ((m = re.exec(text))) if (!/勿|不要|不可|不應|不建議|避免/.test(text.slice(Math.max(0, m.index - 4), m.index))) return true;
+  return false;
+}
+// AI 摘要：把模型輸出的 * 或 1. 條列轉成清單，條列後的「建議…」另起一段
 function aiHtml(t) {
-  var seg = String(t).split(/(?:^|\s)[*•-]\s+/), tail = '';
-  if (seg.length < 2) return '<p>' + esc(t) + '</p>';
-  var last = seg[seg.length - 1], k = last.search(/建議(?:處理|措施|動作)/);
-  if (k > 0) { tail = last.slice(k); seg[seg.length - 1] = last.slice(0, k); }
-  return (seg[0].trim() ? '<p>' + esc(seg[0].trim()) + '</p>' : '') + '<ul>' + seg.slice(1).map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul>' + (tail ? '<p>' + esc(tail) + '</p>' : '');
+  var seg = String(t).split(/(?:^|\s)(?:[*•-]|\d{1,2}[.、])\s+/), out = '', open = false;
+  var p = function (x) { x = x.trim(); if (!x) return; if (open) { out += '</ul>'; open = false; } out += '<p>' + esc(x) + '</p>'; };
+  p(seg[0]);
+  seg.slice(1).forEach(function (x) {
+    var k = x.search(/建議(?:的)?(?:處理|措施|動作)/);
+    if (!open) { out += '<ul>'; open = true; }
+    out += '<li>' + esc((k > 0 ? x.slice(0, k) : x).trim()) + '</li>';
+    if (k > 0) p(x.slice(k));
+  });
+  return out + (open ? '</ul>' : '');
+}
+function aiBox(ai, sug) {
+  if (!ai || ai === sug) return '<span class="muted">未產出，請依規則建議處理。可能原因：AI 已停用、逾時、額度用盡，或內容未通過安全檢查。</span>';
+  if (isDisruptive(ai)) return '<span class="muted">內容含停機、斷電或重新啟動類建議，未經驗證，已隱藏。請依規則建議與現場程序處理。</span>';
+  return aiHtml(ai);
 }
 function stTag(s) { return '<span class="st ' + esc(s) + '">' + esc(STL[s] || s) + '</span>'; }
 
@@ -667,16 +686,18 @@ function vDetail() {
   var pts = as.map(function (a, idx) { return '<span class="pt' + (isRoot(a, idx) ? ' root' : '') + '" style="left:' + ((a.ts - t0) / span * 100).toFixed(1) + '%;background:var(--c-' + esc(a.sev) + ')" title="' + esc(a.type) + '"></span>'; }).join('');
   var tl = '<div class="tl"><div class="axis"></div>' + pts + '<span class="lb start" style="left:0%">' + esc(fmtT(t0)) + '</span><span class="lb end" style="left:100%">+' + Math.round(span / 60) + ' 分</span></div>';
   var rows = as.map(function (a, idx) { return '<div class="tlrow"><span class="tm">' + esc(fmtT(a.ts)) + '</span>' + sevTag(a.sev) + '<div class="grow"><div class="ty"><b>' + esc(parts(a.type).main) + '</b><span class="sub">' + esc(parts(a.type).sub) + '</span></div></div>' + (isRoot(a, idx) ? '<span class="rt">' + (rule.id ? '根因候選' : '最早告警') + '</span>' : '') + '</div>'; }).join('');
-  var reason = rule.id ? '同一站點（<b class="mono">' + esc(i.site) + '</b>）、各筆告警落在同一個 15 分鐘窗內，並命中規則 <b class="mono">' + esc(rule.id) + '</b>（權重 ' + rule.w + '，根因候選為「' + esc(parts(rule.type).main) + '」）。' :
+  var d0 = fmtD(t0), d1 = fmtD(as[as.length - 1].ts), days = d0 === d1 ? d0 : d0 + ' 至 ' + d1.slice(5);
+  var one = as.length === 1;
+  var reason = one ? '同站點 15 分鐘窗內的告警會併入這個事件，目前只有 1 筆。' + (rule.id ? '命中規則 <b class="mono">' + esc(rule.id) + '</b>（權重 ' + rule.w + '，根因候選為「' + esc(parts(rule.type).main) + '」）。' : '沒有符合的規則，系統不推測根因，請人工判斷。') : rule.id ? '同一站點（<b class="mono">' + esc(i.site) + '</b>）、各筆告警落在同一個 15 分鐘窗內，並命中規則 <b class="mono">' + esc(rule.id) + '</b>（權重 ' + rule.w + '，根因候選為「' + esc(parts(rule.type).main) + '」）。' :
     '同一站點、15 分鐘窗內的告警合併為一個事件。沒有符合的規則，系統不推測根因，請依下方時間軸人工判斷。';
   var acts = '<div class="row d-only dt-act"><button type="button" class="btn outline" onclick="backToList()">返回清單</button><button type="button" class="btn" ' + (i.status === 'open' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'ack\')">確認</button><button type="button" class="btn warn" ' + (i.status !== 'resolved' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'resolved\')">解決</button>' + (i.status !== 'open' ? '<button type="button" class="btn outline" ' + (S.busy ? 'disabled' : '') + ' onclick="setStatus(\'open\')">' + (i.status === 'resolved' ? '重新開啟' : '退回未處理') + '</button>' : '') + '</div>';
   var hist = i.history.map(function (h) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(h.ts)) + '</span><div class="grow">' + esc(h.text) + '</div></div>'; }).join('');
   var notes = i.notes.map(function (n) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(n.ts)) + '</span><div class="grow">' + esc(n.text) + '</div></div>'; }).join('') || '<div class="muted small">尚無備註</div>';
-  return '<div class="card dt-head"><div class="dt-title"><div class="row">' + sevTag(i.sev) + '<h2 class="mono" style="margin:0">' + esc(i.site) + '</h2>' + stTag(i.status) + '</div><div class="muted small mono" style="margin:4px 0 8px">' + esc(i.id) + '　建立 ' + esc(fmt(i.createdAt)) + '</div></div>' + acts + '</div>' +
-    '<div class="dt-grid"><div><div class="card"><h3>為什麼歸成同一個事件</h3><div style="font-size:13px">' + reason + '</div>' + tl + '<div class="muted small">圓點為各筆告警在 15 分鐘窗內的位置，金色外圈為' + (rule.id ? '根因候選' : '最早的告警') + '。</div></div>' +
-    '<div class="card"><h3>告警時間軸（' + as.length + ' 筆）</h3>' + rows + '</div>' +
+  return '<div class="card dt-head"><div class="dt-title"><div class="row">' + sevTag(i.sev) + '<h2 class="mono" style="margin:0">' + esc(i.site) + '</h2>' + stTag(i.status) + '</div><div class="muted small mono" style="margin:4px 0 8px">' + esc(i.id) + '　<span class="nw">建立 ' + esc(fmt(i.createdAt)) + '</span></div></div>' + acts + '</div>' +
+    '<div class="dt-grid"><div><div class="card"><h3>' + (one ? '歸類說明' : '為什麼歸成同一個事件') + '</h3><div style="font-size:13px">' + reason + '</div>' + tl + '<div class="muted small">圓點為各筆告警在 15 分鐘窗內的位置，金色外圈為' + (rule.id ? '根因候選' : '最早的告警') + '。</div></div>' +
+    '<div class="card"><div class="hd"><h3>告警時間軸（' + as.length + ' 筆）</h3><span class="muted small nw">發生於 ' + esc(days) + '</span></div>' + rows + '</div>' +
     '</div><div>' +
-    '<div class="card"><h3>處理建議</h3><div class="cmp"><div><div class="t">規則建議（' + esc(rule.id || '無規則') + '）</div>' + esc(rule.sug) + '</div><div class="ai"><div class="t">AI 摘要（輔助參考）</div>' + (i.ai && i.ai !== rule.sug ? aiHtml(i.ai) : '<span class="muted">未產出（AI 已停用、逾時或額度用盡），採用規則建議。</span>') + '</div></div></div>' +
+    '<div class="card"><h3>處理建議</h3><div class="cmp"><div><div class="t">規則建議（' + esc(rule.id || '無規則') + '）</div>' + esc(rule.sug) + '</div><div class="ai"><div class="t">AI 摘要（輔助參考）</div>' + aiBox(i.ai, rule.sug) + '</div></div></div>' +
     '<div class="card"><h3>狀態歷程</h3>' + hist + '<div class="muted small" style="margin-top:6px">確認：已有人接手處理。解決：結案，之後同站點的新告警會另開新事件。</div>' + '</div>' +
     '<div class="card"><h3>處理備註</h3>' + notes + '<textarea id="note" maxlength="500" placeholder="輸入備註" aria-label="處理備註" oninput="S.drafts[S.sel]=this.value" style="margin-top:8px">' + esc(S.drafts[i.id] || '') + '</textarea><button type="button" class="btn outline" style="margin-top:8px" onclick="addNote()">新增備註</button></div></div></div>';
 }
@@ -879,22 +900,25 @@ function clearToken() {
   if (S.mode === 'live') { putToken(''); S.err = { code: 'UNAUTHORIZED', noToken: true }; S.loaded = false; S.D = emptyD(); S.stats = null; toast('已清除 Token'); render(); return; }
   S.demoTok = false; toast('已清除 Token'); render();
 }
+// 第一次載入實際資料、尚無內容可顯示
+function first() { return S.mode === 'live' && S.loading && !S.loaded; }
 function vSystem() {
   var D = S.D;
   var lv = S.mode === 'live', hc = S.health || {};
   var checks = lv ? [['D1 資料庫', !!hc.d1, hc.d1 ? '連線正常' : '無法連線'], ['Queue 佇列', !!hc.queue, hc.queue ? '已繫結；待關聯 ' + D.queueBacklog + ' 筆' : '未繫結'], ['Workers AI', !!hc.ai, hc.ai ? '已繫結' : '未繫結，採規則建議']] :
     [['D1 資料庫', true, '連線正常'], ['Queue 佇列', !D.queueBacklog, D.queueBacklog ? '積壓 ' + D.queueBacklog + ' 則' : '無積壓'], ['Workers AI', D.aiOn, D.aiOn ? '啟用' : '未產出，採規則建議']];
-  var chk = checks.map(function (c) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><span class="dot' + (c[1] ? '' : ' bad') + '"></span>' + esc(c[0]) + '</span><span class="muted small">' + esc(c[2]) + '</span></div>'; }).join('');
+  if (first()) checks = checks.map(function (c) { return [c[0], null, '載入中…']; });
+  var chk = checks.map(function (c) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><span class="dot' + (c[1] === null ? ' off' : c[1] ? '' : ' bad') + '"></span>' + esc(c[0]) + '</span><span class="muted small">' + esc(c[2]) + '</span></div>'; }).join('');
   var sws = (lv && S.stats && S.stats.switches) || {};
-  var sw = [['WRITE_DISABLED', '停用寫入', sws.write_disabled], ['CORRELATION_DISABLED', '停用自動關聯', sws.correlation_disabled], ['AI_DISABLED', '停用 AI', sws.ai_disabled]].map(function (s) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><b class="mono small">' + esc(s[0]) + '</b><br><span class="muted small">' + esc(s[1]) + '</span></span>' + (s[2] ? '<span class="small err">啟用中</span>' : '<span class="small ok">關閉</span>') + '</div>'; }).join('');
+  var sw = [['WRITE_DISABLED', '停用寫入', sws.write_disabled], ['CORRELATION_DISABLED', '停用自動關聯', sws.correlation_disabled], ['AI_DISABLED', '停用 AI', sws.ai_disabled]].map(function (s) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><b class="mono small">' + esc(s[0]) + '</b><br><span class="muted small">' + esc(s[1]) + '</span></span>' + (first() ? '<span class="small muted">載入中…</span>' : s[2] ? '<span class="small err">啟用中</span>' : '<span class="small ok">關閉</span>') + '</div>'; }).join('');
   var fl = D.failures.length ? D.failures.map(function (f) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(f.ts)) + '</span><div class="grow"><b class="mono small">' + esc(f.kind) + '</b>（重試 ' + f.attempts + ' 次）<br><span class="muted small">' + esc(f.detail) + '</span></div></div>'; }).join('') +
     '<div class="row" style="margin-top:10px"><button type="button" class="btn" onclick="fixAll(\'rerun\')">補跑關聯</button><button type="button" class="btn outline" onclick="fixAll(\'mark\')">標記已覆核</button></div>' :
     '';
-  var fail = '<div class="card"><h3>處理失敗' + (D.failures.length ? '（' + D.failures.length + '）' : '') + '</h3>' + (D.failures.length ? fl : '<div class="small ok">沒有待覆核的失敗。</div>') + (lv && S.stats && S.stats.unassigned && !D.failures.length ? '<div class="row" style="margin-top:8px"><span class="small grow">' + S.stats.unassigned + ' 筆告警尚未歸類。</span><button type="button" class="btn" onclick="fixAll(\'rerun\')">補跑關聯</button></div>' : '') + '</div>';
+  var fail = '<div class="card"><h3>處理失敗' + (D.failures.length ? '（' + D.failures.length + '）' : '') + '</h3>' + (D.failures.length ? fl : first() ? '<div class="small muted">載入中…</div>' : '<div class="small ok">沒有待覆核的失敗。</div>') + (lv && S.stats && S.stats.unassigned && !D.failures.length ? '<div class="row" style="margin-top:8px"><span class="small grow">' + S.stats.unassigned + ' 筆告警尚未歸類。</span><button type="button" class="btn" onclick="fixAll(\'rerun\')">補跑關聯</button></div>' : '') + '</div>';
   var token = '<div class="card"><h3>存取 Token</h3><div class="muted small" style="margin-bottom:8px">查看實際資料、匯入與變更狀態都需要。只存在這台裝置，輸入後不再顯示。</div><div class="small" style="margin-bottom:6px">狀態：' + (hasToken() ? '<b class="ok">已設定</b>' : '<b>尚未設定</b>') + '</div>' +
     '<input type="password" id="tok" autocomplete="off" placeholder="貼上 Token" aria-label="存取 Token"><div class="row" style="margin-top:8px"><button type="button" class="btn" onclick="setToken()">儲存 Token</button><button type="button" class="btn outline" onclick="clearToken()">清除</button></div></div>';
   var source = '<div class="card"><h3>資料來源</h3><div class="muted small" style="margin-bottom:8px">示範資料為合成內容，操作不會寫入資料庫。</div><select onchange="load(this.value)" aria-label="資料來源">' + selOpts([['live', '實際資料'], ['full', '示範資料：三區 24 站'], ['fail', '示範資料：含處理失敗'], ['empty', '示範資料：空白狀態']], S.mode) + '</select></div>';
-  var service = '<div class="card"><h3>服務狀態</h3>' + chk + '<h3 style="margin-top:14px">停用開關</h3><div class="muted small" style="margin-bottom:4px">於 Cloudflare 密鑰設定，此處僅供查看。</div>' + sw + '<div class="muted small" style="margin-top:10px">介面版本 v1.4.4</div>' + '</div>';
+  var service = '<div class="card"><h3>服務狀態</h3>' + chk + '<h3 style="margin-top:14px">停用開關</h3><div class="muted small" style="margin-bottom:4px">於 Cloudflare 密鑰設定，此處僅供查看。</div>' + sw + '<div class="muted small" style="margin-top:10px">介面版本 v1.4.5</div>' + '</div>';
   return '<div class="ov-grid"><div>' + token + source + '</div><div>' + fail + service + '</div></div>';
 }
 
@@ -915,7 +939,8 @@ function render() {
   var act = document.activeElement, keep = act && act.id && el('main').contains(act) && /^(incq|almq|note|tok)$/.test(act.id) ? { id: act.id, v: act.value, a: act.selectionStart, b: act.selectionEnd } : null;
   renderBanner(); 
   var blocked = S.mode === 'live' && S.err && !S.loaded && S.view !== 'system';
-  var v = blocked ? lockCard() : { overview: vOverview, incidents: vIncidents, alarms: vAlarms, import: vImport, system: vSystem }[S.view]();
+  var wait = first() && !blocked && (S.view === 'overview' || S.view === 'incidents' || S.view === 'alarms');
+  var v = blocked ? lockCard() : wait ? '<div class="card"><div class="empty"><b>載入中…</b>正在取得實際資料。</div></div>' : { overview: vOverview, incidents: vIncidents, alarms: vAlarms, import: vImport, system: vSystem }[S.view]();
   var title = TITLES[S.view];
   var lp = document.querySelector('.view-detail .listpane'), ly = lp ? lp.scrollTop : 0;
   el('main').innerHTML = '<h2' + (S.view === 'incidents' && S.detail ? ' hidden' : '') + '>' + title + '</h2>' + v;
