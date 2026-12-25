@@ -1,6 +1,6 @@
-1. 現況:OSS Alarm Intelligence(純Cloudflare線第一個做深專案)骨架完成——SSOT三件式(rca_rules.yaml[ASSUME]/build.py/cross_validate.py 15組fixtures全過)、Workers路由(health/ingest/webhook/query)、Queue Consumer、D1 schema、ZeroKit Dashboard(alaakita-verify 8/8全綠)、README。
-2. 治理/進行中的規則或框架:AlaAkita兩線並陳(v1.2不動 + 純CF新專案);本次禁改區為MCP寫入操作、真實SNMP/syslog接入(列README未來規劃);rca_rules.yaml標註[ASSUME]待使用者核對v1.2原始檔案後重新執行build.py。
-3. 未結事項/下一步:使用者需上傳/核對v1.2真實rca_rules.yaml修正[ASSUME]內容;尚未實際wrangler部署驗證(僅本機語法與邏輯驗證);Dashboard尚未接上真實部署的API端點測試。
+1. 現況:v1.4.0 已於 2026-12-26 部署上線;/api/health 正常、未帶 Token 的查詢會被拒絕、GitHub Actions 首次執行成功。v1.4.2 重寫 README、更新截圖並修正本機啟動指令,線上程式未變更。
+2. 治理/進行中的規則或框架:規則單一來源為 rules/rca_rules.yaml,修改後執行 rules/build.py;不含 MCP 寫入操作與真實 SNMP/syslog 接入;Token 只存於 Cloudflare 密鑰與使用者裝置。
+3. 未結事項/下一步:以 Token 登入確認既有資料與線上匯入(待確認);確認後刪除舊 Worker oss-alarm-consumer;規則檔與 v1.2 原檔核對(待確認)。
 
 
 ## v1.1（2026-12-13）
@@ -37,4 +37,12 @@
 - 前端限制：事件載入最近 200 筆、告警載入近 48 小時最多 500 筆，超過時畫面提示；篩選與搜尋在已載入資料上進行（後端搜尋 API 已備，前端尚未使用，待確認是否需要）。
 - 舊版介面（v1.2）由新介面取代；`docs/screenshots` 已更新為新介面截圖。
 - 驗證：npm test 26/26；瀏覽器端對端 390px 與 1280px 各 23 項通過（本機 SQLite 模擬後端）；示範三種資料集 6 組通過。Cloudflare 實機：NOT RUN。
+- 部署後驗證（2026-12-26）：Git 連動部署成功，密鑰保留，失敗佇列 `oss-alarm-ingest-dlq` 已存在。
 - 待確認：實際 Cloudflare 環境的讀取量；Android Chrome 實機；時區預設台灣時間是否符合各來源資料；`ai_summary` 在 AI 未啟用時內容與規則建議相同。
+
+## v1.4.2 變更
+- README 依目前程式重寫；原 v1.0 內容與版本差異表移至 `docs/history/v1-records.md`，並列出與現況不符的項目。
+- `npm run dev` 由 `wrangler pages dev dist` 改為 `wrangler dev`；原指令屬舊的 Pages 架構。本機以 Wrangler 執行：NOT RUN。
+- 截圖改用示範模式的合成資料，新增事件頁。
+- GitHub Actions 元件更新至 v7。v1.4.1 的用語修正併入本版。
+- 待決定：`dist/incident-status-test.html` 為早期測試頁，未送出 Token，因此無法更新狀態，但仍可公開開啟。

@@ -1,10 +1,10 @@
 {
   "name": "oss-alarm-intelligence",
-  "version": "1.4.0",
+  "version": "1.4.2",
   "private": true,
-  "description": "ALAAKITA 純 Cloudflare 邊緣運算作品線 - OSS 告警智慧分析平台",
+  "description": "OSS 告警智慧分析平台（Cloudflare Workers）",
   "scripts": {
-    "dev": "wrangler pages dev dist --compatibility-date=2025-01-01",
+    "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:create": "wrangler d1 create oss-alarm-db",
     "db:migrate:local": "wrangler d1 migrations apply oss-alarm-db --local",

@@ -1,4 +1,8 @@
-# v1.2 部署步驟（手機瀏覽器，零費用）
+# 升級與營運說明（Cloudflare 網頁介面）
+
+適用於從兩個 Worker 的舊版升級至 v1.2 以上。首次部署見 [README](../README.md#首次部署至-cloudflare)。
+
+資料表若由 D1 Console 手動建立，請勿再對同一資料庫執行 `npm run db:migrate:remote`：Wrangler 沒有手動執行的紀錄，會從第一個檔案重新套用，並在新增既有欄位時失敗。
 
 v1.2 起只有一個 Worker：`oss-alarm-intelligence` 同時處理網頁、API 與 Queue。原 `oss-alarm-consumer` 於切換完成後刪除。
 
@@ -85,10 +89,10 @@ CREATE INDEX IF NOT EXISTS idx_failures_open ON failures(resolved_at);
 
 ## 狀態
 
-本機整合測試、E2E、差異比對已通過；Cloudflare 實際部署、Workers AI 實際呼叫：尚未在使用者環境中執行（NOT RUN）。
+本機整合測試、E2E、差異比對已通過。Cloudflare 實際部署：2026-12-26 以 v1.4.0 完成，`/api/health` 正常。Workers AI 實際呼叫：尚未在使用者環境中執行（NOT RUN）。
 
 ## 費用
 
-未新增付費服務。帳戶方案是否為 Free：尚未確認（待確認），依步驟 0 檢查。
+未新增付費服務。帳戶方案為 Workers Free（2026-12-25 確認）。
 
-部署後設定檢查：`wrangler.toml` 已設 `keep_vars = true`，後台文字變數不會被部署清除；Token 與停用開關一律使用密鑰。密鑰在 Git 連動部署後是否保留，待確認；以 `/api/health` 與讀取 API 是否回 401 驗證。
+部署後設定檢查：`wrangler.toml` 已設 `keep_vars = true`，後台文字變數不會被部署清除；Token 與停用開關一律使用密鑰。密鑰於 Git 連動部署後會保留（2026-12-26 確認）；以 `/api/health` 與讀取 API 是否回 401 驗證。
