@@ -30,7 +30,7 @@ Cloudflare Dashboard → 帳戶首頁 → 帳單（Billing）→ 訂閱（Subscr
 | 4 | GitHub | 合併 v1.2 變更；主 Worker 的 Git 連動自動執行 `npx wrangler deploy` | `wrangler.toml` 已宣告消費者與 AI 繫結 |
 | 5 | 網站 `/api/health` | 確認 `ok:true` 且 `checks.queue` 為 true | 驗證部署 |
 | 6 | Workers → oss-alarm-consumer | 確認步驟 5 正常後刪除該 Worker | 避免殘留舊程式 |
-| 7 | 網站 → 設定頁 | 填入同一組 Token | v1.2.1 起讀取也需要 Token；未填時列表會顯示未授權 |
+| 7 | 網站 → 系統頁 | 填入同一組 Token | v1.2.1 起讀取也需要 Token；未填時列表會顯示未授權 |
 
 步驟 3 到 4 之間新進的訊息會留在 Queue（保留期內不遺失），部署後由新消費者處理。
 
@@ -89,7 +89,7 @@ CREATE INDEX IF NOT EXISTS idx_failures_open ON failures(resolved_at);
 
 ## 狀態
 
-本機整合測試、E2E、差異比對已通過。Cloudflare 實際部署：2026-12-26 以 v1.4.0 完成，`/api/health` 正常。Workers AI 實際呼叫：尚未在使用者環境中執行（NOT RUN）。
+本機整合測試、E2E、差異比對已通過。Cloudflare 實際部署：2026-12-26 以 v1.4.0 完成，`/api/health` 正常。Workers AI 實際呼叫：2026-12-26 於 v1.4.3 確認有產出摘要。
 
 ## 費用
 

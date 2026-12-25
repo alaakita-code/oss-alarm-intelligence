@@ -368,3 +368,13 @@ test('示範資料與後端歸類結果一致，且每種狀況至少兩筆事�
   assert.deepEqual(got, demo.incidents.slice().sort((a, b) => a.at - b.at || a.site.localeCompare(b.site)).map((i) => [i.site, i.alarms.length, i.rule]));
   for (const sc of demo.scenarios) assert.ok(demo.incidents.filter((i) => i.sc === sc.id).length >= 2, sc.id);
 });
+test('AI 摘要改用台灣電信用語，失敗時採用規則建議', async () => {
+  const summary = async (run) => {
+    const s = setup({ AI: { run } });
+    await s.deliver(hook('傳輸中斷', T0));
+    return s.DB.raw.prepare('SELECT ai_summary a, suggestion g FROM incidents').get();
+  };
+  assert.equal((await summary(async () => ({ response: ' 基站傳輸中斷 ' }))).a, '基地台傳輸中斷');
+  const failed = await summary(async () => { throw new Error('quota'); });
+  assert.equal(failed.a, failed.g);
+});

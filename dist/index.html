@@ -8,7 +8,7 @@
 :root {
   --navy: #0d1f3c; --gold: #f59e0b; --accent: #2563eb; --red: #dc2626;
   --amber: #b45309; --green: #047857; --card: #fff; --light: #f1f5f9; --border: #e2e8f0;
-  --text: #1e293b; --muted: #526077; --mono: 'Courier New', monospace;
+  --text: #1e293b; --muted: #526077; --mono: ui-monospace, Consolas, 'SF Mono', Menlo, monospace;
   --c-critical: #dc2626; --c-major: #fb923c; --c-minor: #fde047; --c-warning: #64748b;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -75,6 +75,18 @@ input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; marg
 .item { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); padding: 12px; cursor: pointer; min-height: 56px; }
 .item:first-child { border-top: 0; }
 .item.sel { background: #eff6ff; box-shadow: inset 3px 0 0 var(--accent); }
+/* 事件列：窄版三行、寬版單行，高度固定 */
+.ir { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sev site st" "ti ti ti" "me me me"; gap: 2px 8px; align-items: center; }
+.ir .i-sev { grid-area: sev; } .ir .i-site { grid-area: site; } .ir .i-st { grid-area: st; } .ir .i-ti { grid-area: ti; } .ir .i-me { grid-area: me; font-size: 12px; color: var(--muted); }
+.i-site, .i-ti, .i-me { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.i-me span + span { margin-left: 12px; }
+.sub { font-size: 12px; color: var(--muted); margin-left: 8px; font-weight: 400; }
+.pr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-right: 12px; }
+.pr .ir { border-top: 0; }
+.ar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.ar .i-ti { grid-column: 1 / 3; } .ar .link { min-height: 32px; }
+.ai p + ul, .ai ul + p { margin-top: 6px; } .ai ul { padding-left: 18px; } .ai li { margin: 2px 0; }
+.ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
 .item .l1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .item .l2 { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .item .l3 { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -94,10 +106,14 @@ input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; marg
 .tl .pt { position: absolute; top: 9px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
 .tl .pt.root { box-shadow: 0 0 0 3px var(--gold); }
 .tl .lb { position: absolute; top: 32px; font-size: 12px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+.tl .lb.start { transform: none; } .tl .lb.end { transform: translateX(-100%); }
 .tlrow { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
 .tlrow:first-child { border-top: 0; }
-.tlrow .tm { width: 84px; flex: none; font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
-.cmp { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.tlrow .tag { flex: none; } .tlrow .ty { overflow-wrap: anywhere; } .tlrow .ty .sub { display: block; margin-left: 0; }
+.tlrow .rt { flex: none; font-size: 12px; font-weight: 600; color: #92400e; background: #fef3c7; border-radius: 10px; padding: 1px 8px; }
+.tlrow .tm.dt { width: 96px; }
+.tlrow .tm { white-space: nowrap; width: 72px; flex: none; font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+.cmp { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: start; }
 .cmp > div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .cmp .t { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 table.tb { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -132,7 +148,6 @@ table.tb th { font-size: 12px; color: var(--muted); font-weight: 600; border-top
 button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kpis b { font-variant-numeric: tabular-nums; }
 @media (max-width: 380px) { .sel3 { grid-template-columns: 1fr 1fr; } .kpis b { font-size: 20px; } .kpis span { font-size: 12px; } input[type=file] { max-width: 100%; } .card { min-width: 0; overflow-wrap: anywhere; } }
-.inc-act { margin-top: 6px; }
 .trend { display: block; width: 100%; height: 84px; }
 .view-detail .listpane { display: none; }
 .view-list .detailpane { display: none; }
@@ -150,10 +165,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   .main { padding: 16px 20px 32px; margin: 0; max-width: none; min-width: 0; }
   .toast { left: auto; right: 20px; bottom: 20px; width: 360px; }
   .ov-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; align-items: start; }
-  .split { display: grid; grid-template-columns: minmax(320px, 2fr) 3fr; gap: 16px; align-items: start; }
-  .view-detail .listpane, .view-list .detailpane { display: block; }
-  .detailpane { position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto; }
-  .cmp { grid-template-columns: 1fr 1fr; }
   .imp-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; }
 }
 /* 總覽：指標置頂，待處理清單在左、統計在右 */
@@ -169,19 +180,21 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   .btn, .btn.sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
   .chip { min-height: 32px; padding: 0 9px; font-size: 12px; }
   .imp-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .listpane .l3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .link { min-height: 28px; }
   input[type=text], input[type=search], input[type=password], select { min-height: 38px; padding: 6px 12px; }
   .kpis b { font-size: 30px; }
   .trend { height: 130px; }
   .rg { min-height: 32px; }
   .sel3 select { min-height: 36px; }
-  .inc-row { display: flex; align-items: center; gap: 16px; padding: 10px 12px; }
-  .inc-main { flex: 1; min-width: 0; }
-  .inc-act { margin-top: 0; flex: none; }
-  .ago { margin-left: 0; }
+  .view-list .ir { grid-template-columns: 56px 140px minmax(0, 1fr) 300px 72px; grid-template-areas: "sev site ti me st"; gap: 12px; min-height: 48px; padding: 8px 12px; }
+  .view-list .ir .i-me { display: grid; grid-template-columns: 80px 1fr; } .view-list .ir .i-me span + span { margin-left: 0; }
+  .view-list .ir .i-st { justify-self: end; }
   .chips { flex-wrap: wrap; overflow: visible; padding-bottom: 0; gap: 5px; }
-  .split { grid-template-columns: minmax(330px, 2fr) minmax(0, 3fr); }
+  .split.view-detail { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .view-detail .sel3 select { font-size: 13px; padding: 6px 2px; }
+  .view-detail .listpane { display: block; position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto; }
+  .ov-pend .ir { grid-template-columns: 44px 128px minmax(0, 1fr); grid-template-areas: "sev site ti" ". me me"; }
+  .tlrow .ty .sub { display: inline; margin-left: 8px; }
   .dt-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .dt-title { min-width: 0; overflow-wrap: anywhere; }
   .dt-title .small { margin-bottom: 0 !important; }
@@ -194,15 +207,18 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   .flt { display: flex; align-items: center; gap: 16px; }
   .flt > input { flex: 1; width: auto; min-width: 200px; }
   .flt .sel3 { flex: none; width: 480px; margin-top: 0; }
+  .view-list .flt-inc { display: grid; grid-template-columns: minmax(200px, 1fr) auto 480px; gap: 16px; align-items: center; }
+  .view-list .flt-inc .sc-on { grid-column: 1 / -1; margin: 0; } .view-list .flt-inc .chips, .view-list .flt-inc .sel3 { margin-top: 0; }
+  .dt-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+  .imp-grid, .ov-grid { max-width: 1280px; }
 }
 @media (min-width: 1500px) {
   .main { padding: 20px 28px 32px; }
-  .ov { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "kpi kpi kpi" "pend sev region" "pend trend sites" "pend . ."; align-items: stretch; }
+  .ov { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "kpi kpi kpi" "pend trend trend" "pend sev sites" "pend region sites"; }
   .scs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ov-pend { align-self: start; }
   .trend { height: 170px; }
-  .split { grid-template-columns: minmax(400px, 480px) minmax(0, 1fr); }
-  .dt-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .split.view-detail { grid-template-columns: 400px minmax(0, 1fr); }
 }
 @media (min-width: 2100px) { .main { max-width: 1880px; } }
 </style>
@@ -233,6 +249,20 @@ var SEV = { critical: '緊急', major: '主要', minor: '次要', warning: '警�
 var SEVRANK = { critical: 4, major: 3, minor: 2, warning: 1 };
 var STL = { open: '未處理', ack: '已確認', resolved: '已解決' };
 function sevTag(s) { return '<span class="tag ' + esc(s) + '">' + esc(SEV[s] || s) + '</span>'; }
+// 告警描述以「 | 」分隔時，第一段為標題，其餘為補充（設備、錯誤碼、次數）
+function parts(t) {
+  var p = String(t == null ? '' : t).split(' | ');
+  return { main: p[0], sub: p.slice(1).map(function (x) { return /^x\d+$/.test(x) ? x.slice(1) + ' 次' : x; }).join(' · ') };
+}
+function titleHtml(t) { var p = parts(t); return esc(p.main) + (p.sub ? '<span class="sub">' + esc(p.sub) + '</span>' : ''); }
+// AI 摘要：把模型輸出的 * 條列轉成清單
+function aiHtml(t) {
+  var seg = String(t).split(/(?:^|\s)[*•-]\s+/), tail = '';
+  if (seg.length < 2) return '<p>' + esc(t) + '</p>';
+  var last = seg[seg.length - 1], k = last.search(/建議(?:處理|措施|動作)/);
+  if (k > 0) { tail = last.slice(k); seg[seg.length - 1] = last.slice(0, k); }
+  return (seg[0].trim() ? '<p>' + esc(seg[0].trim()) + '</p>' : '') + '<ul>' + seg.slice(1).map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul>' + (tail ? '<p>' + esc(tail) + '</p>' : '');
+}
 function stTag(s) { return '<span class="st ' + esc(s) + '">' + esc(STL[s] || s) + '</span>'; }
 
 // ===== 合成資料（固定種子，僅供示範） =====
@@ -473,7 +503,7 @@ function refresh() { if (S.mode === 'live') { loadLive(); return; } S.updated = 
 function sysState() {
   var f = S.D.failures.length;
   return '<div class="card sysbar' + (f ? ' bad' : '') + '"><div class="sys"><b>' + (f ? '⚠ ' + f + ' 筆處理失敗，待人工覆核' : '● 系統正常') + '</b>' +
-    '<span class="small"><span class="dot' + (S.D.queueBacklog ? ' bad' : '') + '"></span>' + (S.mode === 'live' ? '待關聯 ' : 'Queue 積壓 ') + S.D.queueBacklog + '</span>' +
+    '<span class="small"><span class="dot' + (S.D.queueBacklog ? ' bad' : '') + '"></span>' + '待關聯 ' + S.D.queueBacklog + '</span>' +
     '<span class="small"><span class="dot' + (S.D.aiOn ? '' : ' off') + '"></span>AI ' + (S.D.aiOn ? '啟用' : '未產出') + '</span>' +
     (S.mode !== 'live' ? '' : '<span class="small"><span class="dot' + (hasToken() ? '' : ' off') + '"></span>寫入 ' + (hasToken() ? '已授權' : '未設定 Token') + '</span>') +
     (f ? '<button type="button" class="btn sm warn" onclick="go(\'system\')">前往覆核</button>' : '') + '</div></div>';
@@ -483,12 +513,15 @@ function pending() {
   l.sort(function (a, b) { return (SEVRANK[b.sev] - SEVRANK[a.sev]) || (b.createdAt - a.createdAt); });
   return l;
 }
-function incRow(i, withBtn) {
-  var rule = RULES[i.root];
-  return '<div class="item inc-row" style="cursor:default"><div class="inc-main"><div class="l1">' + sevTag(i.sev) + '<b class="mono">' + esc(i.site) + '</b><span>' + esc(rule.type) + '</span></div>' +
-    '<div class="l3">' + acnt(i) + ' 筆告警　' + esc(rel(i.createdAt)) + '建立</div></div>' +
-    '<div class="row inc-act"><button type="button" class="btn sm outline" onclick="openInc(\'' + esc(i.id) + '\')">查看</button>' +
-    (withBtn && i.status === 'open' ? '<button type="button" class="btn sm" onclick="quickAck(\'' + esc(i.id) + '\')">確認</button>' : '') + '</div></div>';
+// 事件列：總覽與事件頁共用
+function incCells(i, time) {
+  var t = RULES[i.root].type;
+  return '<span class="i-sev">' + sevTag(i.sev) + '</span><b class="i-site mono">' + esc(i.site) + '</b><span class="i-ti" title="' + esc(t) + '">' + titleHtml(t) + '</span>' +
+    '<span class="i-me"><span>' + acnt(i) + ' 筆告警</span><span>' + esc(time) + '</span></span>';
+}
+function incRow(i) {
+  return '<div class="pr"><button type="button" class="item ir" onclick="openInc(\'' + esc(i.id) + '\')">' + incCells(i, rel(i.createdAt) + '建立') + '</button>' +
+    '<button type="button" class="btn sm outline" aria-label="確認 ' + esc(i.site) + '" onclick="quickAck(\'' + esc(i.id) + '\')">確認</button></div>';
 }
 function hbars(list, max) {
   return list.map(function (x) { return '<div class="hbar"><span class="nm">' + esc(x[0]) + '</span><span class="tr"><i style="width:' + (x[1] / max * 100) + '%"></i></span><span class="ct">' + x[1] + '</span></div>'; }).join('');
@@ -520,7 +553,7 @@ function vOverview() {
   if (live) { cnt.open = st.open; cnt.ack = st.acknowledged; cnt.resolved = st.resolved; } else D.incidents.forEach(function (i) { cnt[i.status]++; });
   var lim = window.innerWidth >= 1000 ? 8 : 5, p = pending(), top = p.slice(0, lim);
   var pend = '<div class="card flat ov-pend"><div style="padding:12px 12px 0"><div class="hd"><h3>現在要處理（' + p.length + '）</h3>' + (p.length > lim ? '<button type="button" class="link" onclick="gotoOpen()">查看全部</button>' : '') + '</div></div>' +
-    (top.length ? top.map(function (i) { return incRow(i, true); }).join('') : '<div class="empty"><b>目前沒有未處理事件</b>所有事件都已確認或解決。</div>') + '</div>';
+    (top.length ? top.map(function (i) { return incRow(i); }).join('') : '<div class="empty"><b>目前沒有未處理事件</b>所有事件都已確認或解決。</div>') + '</div>';
   // 嚴重度分布（事件）
   var sc = { critical: 0, major: 0, minor: 0, warning: 0 };
   D.incidents.forEach(function (i) { if (i.status !== 'resolved') sc[i.sev]++; });
@@ -548,7 +581,7 @@ function vOverview() {
   var over = '<div class="card ov-kpi"><div class="hd"><h3>全網概況</h3><span class="muted small">事件總數 ' + (live ? st.total : D.incidents.length) + '</span></div>' +
     '<div class="kpis"><div><b class="err">' + cnt.open + '</b><span>未處理</span></div><div><b class="wr">' + cnt.ack + '</b><span>已確認</span></div><div><b class="ok">' + cnt.resolved + '</b><span>已解決</span></div><div><b>' + (live ? (st.severity.critical + st.severity.major + st.severity.minor + st.severity.warning) : a24) + '</b><span>24 小時告警</span></div></div></div>' +
     '<div class="card ov-sev"><h3>未解決事件嚴重度</h3>' + sevbar + '</div>' +
-    '<div class="card ov-trend"><h3>近 24 小時告警趨勢</h3>' + svg + '<div class="muted small">共 ' + total24 + ' 筆' + esc(peakTxt) + '。左為 24 小時前，右為現在。</div></div>' +
+    '<div class="card ov-trend"><h3>近 24 小時告警趨勢</h3>' + svg + '<div class="ticks" aria-hidden="true"><span>24 小時前</span><span>12 小時前</span><span>現在</span></div><div class="muted small">共 ' + total24 + ' 筆' + esc(peakTxt) + '，依告警發生時間統計。</div></div>' +
     '<div class="card ov-sites"><h3>近 24 小時告警最多的站點</h3>' + (sites || '<div class="muted small">近 24 小時沒有告警</div>') + '</div>';
   return sysState() + '<div class="ov">' + pend + over + regionCard() + '</div>' + scenarioCard();
 }
@@ -598,8 +631,7 @@ var SEV_OPTS = [['all', '全部嚴重度'], ['critical', '緊急'], ['major', '�
 function vIncList() {
   var l = filtered(), shown = l.slice(0, S.inc.page * PAGE), rest = l.length - shown.length;
   var items = shown.map(function (i) {
-    return '<button type="button" class="item' + (S.sel === i.id ? ' sel' : '') + '" onclick="openInc(\'' + esc(i.id) + '\')"><div class="l1">' + sevTag(i.sev) + '<b class="mono">' + esc(i.site) + '</b><span>' + esc(RULES[i.root].type) + '</span><span class="ago">' + stTag(i.status) + '</span></div>' +
-      '<div class="l3">' + acnt(i) + ' 筆告警　' + esc(fmt(i.createdAt)) + '（' + esc(rel(i.createdAt)) + '）</div></button>';
+    return '<button type="button" class="item ir' + (S.detail && S.sel === i.id ? ' sel' : '') + '" onclick="openInc(\'' + esc(i.id) + '\')">' + incCells(i, fmt(i.createdAt) + '（' + rel(i.createdAt) + '）') + '<span class="i-st">' + stTag(i.status) + '</span></button>';
   }).join('');
   var none = S.D.incidents.length ? '<div class="empty"><b>沒有符合條件的事件</b>調整或清除篩選條件。<br><button type="button" class="btn outline" onclick="clearInc()">清除篩選</button></div>' : '<div class="empty"><b>尚無事件</b>匯入告警後會自動建立事件。<br><button type="button" class="btn" onclick="go(\'import\')">前往匯入</button></div>';
   return '<div class="muted small" style="margin:0 2px 6px">共 ' + l.length + ' 筆' + (rest > 0 ? '，顯示前 ' + shown.length + ' 筆' : '') + '</div><div class="card flat">' + (items || none) + '</div>' +
@@ -612,16 +644,17 @@ function vIncidents() {
     '<div class="chips" role="group" aria-label="狀態">' + [['all', '全部'], ['open', '未處理'], ['ack', '已確認'], ['resolved', '已解決']].map(function (o) { return '<button type="button" class="chip' + (f.status === o[0] ? ' on' : '') + '" aria-pressed="' + (f.status === o[0]) + '" onclick="setInc(\'status\',\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>' +
     '<div class="sel3">' + siteSelect(f.site, "setInc('site',this.value)") + '<select onchange="setInc(\'sev\',this.value)" aria-label="嚴重度">' + selOpts(SEV_OPTS, f.sev) + '</select>' +
     '<select onchange="setInc(\'sort\',this.value)" aria-label="排序">' + selOpts([['new', '最新優先'], ['sev', '嚴重度優先'], ['cnt', '告警數優先']], f.sort) + '</select></div></div>';
-  return '<div class="split ' + (S.detail ? 'view-detail' : 'view-list') + '"><div class="listpane">' + filters + '<div id="inc-res">' + vIncList() + '</div></div><div class="detailpane">' + vDetail() + '</div></div>';
+  return '<div class="split ' + (S.detail ? 'view-detail' : 'view-list') + '"><div class="listpane">' + filters + '<div id="inc-res">' + vIncList() + '</div></div>' + (S.detail ? '<div class="detailpane">' + vDetail() + '</div>' : '') + '</div>';
 }
 function clearInc() { S.inc = incFilter(); render(); }
 function openInc(id) {
+  if (S.view === 'incidents' && !S.detail) S.listY = window.scrollY;
   S.sel = id; S.detail = true; S.view = 'incidents'; record(); window.scrollTo(0, 0);
   if (S.mode !== 'live') { render(); return; }
   S.loading = true; render();
   openLive(id).then(function () { S.loading = false; render(); }, function (e) { S.loading = false; S.detail = false; liveFail(e); render(); });
 }
-function backToList() { S.detail = false; record(); render(); }
+function backToList() { S.detail = false; record(); render(); window.scrollTo(0, S.listY || 0); }
 
 function vDetail() {
   var i = S.sel ? byId(S.sel) : null;
@@ -632,19 +665,19 @@ function vDetail() {
   var t0 = as[0].ts, span = Math.max(900, as[as.length - 1].ts - t0 + 60);
   var isRoot = function (a, idx) { return i.rootId ? a.id === i.rootId : idx === 0; };
   var pts = as.map(function (a, idx) { return '<span class="pt' + (isRoot(a, idx) ? ' root' : '') + '" style="left:' + ((a.ts - t0) / span * 100).toFixed(1) + '%;background:var(--c-' + esc(a.sev) + ')" title="' + esc(a.type) + '"></span>'; }).join('');
-  var tl = '<div class="tl"><div class="axis"></div>' + pts + '<span class="lb" style="left:0%">' + esc(fmtT(t0)) + '</span><span class="lb" style="left:100%">+' + Math.round(span / 60) + ' 分</span></div>';
-  var rows = as.map(function (a, idx) { return '<div class="tlrow"><span class="tm">' + esc(fmtT(a.ts)) + '</span><div class="grow">' + sevTag(a.sev) + ' <b>' + esc(a.type) + '</b> <span class="muted small">' + (isRoot(a, idx) ? '根因候選' : '同事件') + '</span></div></div>'; }).join('');
-  var reason = rule.id ? '同一站點（<b class="mono">' + esc(i.site) + '</b>）、各筆告警落在同一個 15 分鐘窗內，並命中規則 <b class="mono">' + esc(rule.id) + '</b>（權重 ' + rule.w + '，根因判定「' + esc(rule.type) + '」）。' :
-    '同一站點、15 分鐘窗內的告警合併為一個事件。未命中任何規則，需人工判斷根因。';
-  var acts = '<div class="row d-only dt-act"><button type="button" class="btn" ' + (i.status === 'open' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'ack\')">確認</button><button type="button" class="btn warn" ' + (i.status !== 'resolved' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'resolved\')">解決</button>' + (i.status !== 'open' ? '<button type="button" class="btn outline" ' + (S.busy ? 'disabled' : '') + ' onclick="setStatus(\'open\')">' + (i.status === 'resolved' ? '重新開啟' : '退回未處理') + '</button>' : '') + '</div>';
-  var hist = i.history.map(function (h) { return '<div class="tlrow"><span class="tm">' + esc(fmt(h.ts)) + '</span><div class="grow">' + esc(h.text) + '</div></div>'; }).join('');
-  var notes = i.notes.map(function (n) { return '<div class="tlrow"><span class="tm">' + esc(fmt(n.ts)) + '</span><div class="grow">' + esc(n.text) + '</div></div>'; }).join('') || '<div class="muted small">尚無備註</div>';
-  return '<button type="button" class="btn outline back m-only" onclick="backToList()">← 返回事件清單</button>' +
-    '<div class="card dt-head"><div class="dt-title"><div class="row">' + sevTag(i.sev) + '<h2 class="mono" style="margin:0">' + esc(i.site) + '</h2>' + stTag(i.status) + '</div><div class="muted small mono" style="margin:4px 0 8px">' + esc(i.id) + '　建立 ' + esc(fmt(i.createdAt)) + '</div></div>' + acts + '</div>' +
-    '<div class="dt-grid"><div><div class="card"><h3>為什麼歸成同一個事件</h3><div style="font-size:13px">' + reason + '</div>' + tl + '<div class="muted small">圓點為各筆告警在 15 分鐘窗內的位置，金色外圈為根因候選。</div></div>' +
+  var tl = '<div class="tl"><div class="axis"></div>' + pts + '<span class="lb start" style="left:0%">' + esc(fmtT(t0)) + '</span><span class="lb end" style="left:100%">+' + Math.round(span / 60) + ' 分</span></div>';
+  var rows = as.map(function (a, idx) { return '<div class="tlrow"><span class="tm">' + esc(fmtT(a.ts)) + '</span>' + sevTag(a.sev) + '<div class="grow"><div class="ty"><b>' + esc(parts(a.type).main) + '</b><span class="sub">' + esc(parts(a.type).sub) + '</span></div></div>' + (isRoot(a, idx) ? '<span class="rt">' + (rule.id ? '根因候選' : '最早告警') + '</span>' : '') + '</div>'; }).join('');
+  var reason = rule.id ? '同一站點（<b class="mono">' + esc(i.site) + '</b>）、各筆告警落在同一個 15 分鐘窗內，並命中規則 <b class="mono">' + esc(rule.id) + '</b>（權重 ' + rule.w + '，根因候選為「' + esc(parts(rule.type).main) + '」）。' :
+    '同一站點、15 分鐘窗內的告警合併為一個事件。沒有符合的規則，系統不推測根因，請依下方時間軸人工判斷。';
+  var acts = '<div class="row d-only dt-act"><button type="button" class="btn outline" onclick="backToList()">返回清單</button><button type="button" class="btn" ' + (i.status === 'open' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'ack\')">確認</button><button type="button" class="btn warn" ' + (i.status !== 'resolved' && !S.busy ? '' : 'disabled') + ' onclick="setStatus(\'resolved\')">解決</button>' + (i.status !== 'open' ? '<button type="button" class="btn outline" ' + (S.busy ? 'disabled' : '') + ' onclick="setStatus(\'open\')">' + (i.status === 'resolved' ? '重新開啟' : '退回未處理') + '</button>' : '') + '</div>';
+  var hist = i.history.map(function (h) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(h.ts)) + '</span><div class="grow">' + esc(h.text) + '</div></div>'; }).join('');
+  var notes = i.notes.map(function (n) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(n.ts)) + '</span><div class="grow">' + esc(n.text) + '</div></div>'; }).join('') || '<div class="muted small">尚無備註</div>';
+  return '<div class="card dt-head"><div class="dt-title"><div class="row">' + sevTag(i.sev) + '<h2 class="mono" style="margin:0">' + esc(i.site) + '</h2>' + stTag(i.status) + '</div><div class="muted small mono" style="margin:4px 0 8px">' + esc(i.id) + '　建立 ' + esc(fmt(i.createdAt)) + '</div></div>' + acts + '</div>' +
+    '<div class="dt-grid"><div><div class="card"><h3>為什麼歸成同一個事件</h3><div style="font-size:13px">' + reason + '</div>' + tl + '<div class="muted small">圓點為各筆告警在 15 分鐘窗內的位置，金色外圈為' + (rule.id ? '根因候選' : '最早的告警') + '。</div></div>' +
     '<div class="card"><h3>告警時間軸（' + as.length + ' 筆）</h3>' + rows + '</div>' +
-    '<div class="card"><h3>處理建議</h3><div class="cmp"><div><div class="t">規則建議（' + esc(rule.id || '無規則') + '）</div>' + esc(rule.sug) + '</div><div><div class="t">AI 摘要</div>' + (i.ai && i.ai !== rule.sug ? esc(i.ai) : '<span class="muted">未產出（AI 已停用、逾時或額度用盡），採用規則建議。</span>') + '</div></div></div>' +
-    '</div><div><div class="card"><h3>狀態歷程</h3>' + hist + '</div>' +
+    '</div><div>' +
+    '<div class="card"><h3>處理建議</h3><div class="cmp"><div><div class="t">規則建議（' + esc(rule.id || '無規則') + '）</div>' + esc(rule.sug) + '</div><div class="ai"><div class="t">AI 摘要（輔助參考）</div>' + (i.ai && i.ai !== rule.sug ? aiHtml(i.ai) : '<span class="muted">未產出（AI 已停用、逾時或額度用盡），採用規則建議。</span>') + '</div></div></div>' +
+    '<div class="card"><h3>狀態歷程</h3>' + hist + '<div class="muted small" style="margin-top:6px">確認：已有人接手處理。解決：結案，之後同站點的新告警會另開新事件。</div>' + '</div>' +
     '<div class="card"><h3>處理備註</h3>' + notes + '<textarea id="note" maxlength="500" placeholder="輸入備註" aria-label="處理備註" oninput="S.drafts[S.sel]=this.value" style="margin-top:8px">' + esc(S.drafts[i.id] || '') + '</textarea><button type="button" class="btn outline" style="margin-top:8px" onclick="addNote()">新增備註</button></div></div></div>';
 }
 function setStatus(st) {
@@ -664,11 +697,11 @@ function vAlmList() {
   var f = S.alm, q = f.q.trim().toLowerCase(), t = now(), lim = parseInt(f.range, 10) * 3600;
   var l = S.D.alarms.filter(function (a) { if (t - a.ts > lim) return false; if (f.sev !== 'all' && a.sev !== f.sev) return false; if (!siteMatch(a.site, f.site)) return false; if (q && (a.site + ' ' + a.type).toLowerCase().indexOf(q) === -1) return false; return true; });
   var shown = l.slice(0, f.page * 20);
-  var rows = shown.map(function (a) { var inc = a.inc ? (byId(a.inc) || { id: a.inc }) : incOf(a.id); return '<tr><td class="mono">' + esc(fmt(a.ts)) + '</td><td class="mono">' + esc(a.site) + '</td><td>' + esc(a.type) + '</td><td>' + sevTag(a.sev) + '</td><td>' + (inc ? '<button type="button" class="link" onclick="openInc(\'' + esc(inc.id) + '\')">查看事件</button>' : '<span class="muted small">未歸類</span>') + '</td></tr>'; }).join('');
-  var mrows = shown.map(function (a) { var inc = a.inc ? (byId(a.inc) || { id: a.inc }) : incOf(a.id); return '<div class="item" style="cursor:default"><div class="l1">' + sevTag(a.sev) + '<b class="mono">' + esc(a.site) + '</b><span class="muted small" style="margin-left:auto">' + esc(fmt(a.ts)) + '</span></div><div class="l2">' + esc(a.type) + '</div>' + (inc ? '<button type="button" class="link" onclick="openInc(\'' + esc(inc.id) + '\')">查看事件 →</button>' : '<div class="l3">未歸類</div>') + '</div>'; }).join('');
+  var rows = shown.map(function (a) { var inc = a.inc ? (byId(a.inc) || { id: a.inc }) : incOf(a.id); return '<tr><td class="mono">' + esc(fmt(a.ts)) + '</td><td class="mono">' + esc(a.site) + '</td><td>' + titleHtml(a.type) + '</td><td>' + sevTag(a.sev) + '</td><td>' + (inc ? '<button type="button" class="link" onclick="openInc(\'' + esc(inc.id) + '\')">查看事件</button>' : '<span class="muted small">未歸類</span>') + '</td></tr>'; }).join('');
+  var mrows = shown.map(function (a) { var inc = a.inc ? (byId(a.inc) || { id: a.inc }) : incOf(a.id); return '<div class="item ar" style="cursor:default">' + sevTag(a.sev) + '<b class="i-site mono">' + esc(a.site) + '</b><span class="muted small">' + esc(fmt(a.ts)) + '</span><span class="i-ti">' + titleHtml(a.type) + '</span>' + (inc ? '<button type="button" class="link" onclick="openInc(\'' + esc(inc.id) + '\')">查看事件</button>' : '<span class="muted small">未歸類</span>') + '</div>'; }).join('');
   var tbl = rows ? '<div class="d-only"><div class="scroll-x"><table class="tb"><thead><tr><th>時間</th><th>站點</th><th>類型</th><th>嚴重度</th><th>事件</th></tr></thead><tbody>' + rows + '</tbody></table></div></div><div class="m-only">' + mrows + '</div>' :
     '<div class="empty"><b>' + (S.D.alarms.length ? '沒有符合條件的告警' : '近 48 小時沒有告警') + '</b>' + (S.D.alarms.length ? '放寬時間範圍或清除篩選。' : '較早的告警請到「事件」頁，開啟事件後查看。') + '</div>';
-  return '<div class="muted small" style="margin:0 2px 6px">共 ' + l.length + ' 筆</div><div class="card flat">' + tbl + '</div>' +
+  return '<div class="muted small" style="margin:0 2px 6px">共 ' + l.length + ' 筆' + (S.mode === 'live' ? '，僅含發生時間在近 48 小時內的告警；較早的請到「事件」頁開啟事件查看' : '') + '</div><div class="card flat">' + tbl + '</div>' +
     (l.length > shown.length ? '<button type="button" class="btn outline" style="width:100%;margin-bottom:12px" onclick="S.alm.page++;render()">載入更多（還有 ' + (l.length - shown.length) + ' 筆）</button>' : '');
 }
 function vAlarms() {
@@ -804,7 +837,7 @@ function vImport() {
     '<div class="empty"><b>尚無匯入紀錄</b>完成第一次匯入後會顯示在這裡。</div>';
   var step;
   if (s.step === 0) {
-    step = '<div class="card"><h3>步驟 1：選擇 CSV</h3><div class="muted small" style="margin-bottom:8px">欄位：站點代碼 site_id、描述 description、嚴重度 severity、時間 timestamp。單檔上限 5,000 筆、2 MB，支援 UTF-8 與 Big5。</div>' +
+    step = '<div class="card"><h3>步驟 1：選擇 CSV</h3><div class="muted small" style="margin-bottom:8px">欄位：站點代碼 site_id、描述 description、嚴重度 severity、時間 timestamp。單檔上限 5,000 筆、2 MB，支援 UTF-8 與 Big5，也可使用 log-alert-classifier 匯出的檔案。</div>' +
       '<input type="file" accept=".csv" onchange="onFile(this)" aria-label="選擇 CSV 檔案"><div class="row" style="margin-top:12px"><button type="button" class="btn outline" onclick="downloadTpl()">下載範本</button><button type="button" class="btn outline" onclick="useSample()">使用範例資料</button><button type="button" class="btn outline" onclick="downloadDemo()">下載示範 CSV</button></div><div class="muted small" style="margin-top:8px">範例資料共 6 筆，含 2 筆錯誤，用於確認檢查功能。示範 CSV 與示範模式內容相同，匯入後會寫入實際資料庫，無法由介面刪除。</div></div>';
   } else {
     var tbl = s.rows.slice(0, 12).map(function (r) {
@@ -854,14 +887,14 @@ function vSystem() {
   var chk = checks.map(function (c) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><span class="dot' + (c[1] ? '' : ' bad') + '"></span>' + esc(c[0]) + '</span><span class="muted small">' + esc(c[2]) + '</span></div>'; }).join('');
   var sws = (lv && S.stats && S.stats.switches) || {};
   var sw = [['WRITE_DISABLED', '停用寫入', sws.write_disabled], ['CORRELATION_DISABLED', '停用自動關聯', sws.correlation_disabled], ['AI_DISABLED', '停用 AI', sws.ai_disabled]].map(function (s) { return '<div class="row" style="padding:6px 0;border-top:1px solid var(--border)"><span class="grow"><b class="mono small">' + esc(s[0]) + '</b><br><span class="muted small">' + esc(s[1]) + '</span></span>' + (s[2] ? '<span class="small err">啟用中</span>' : '<span class="small ok">關閉</span>') + '</div>'; }).join('');
-  var fl = D.failures.length ? D.failures.map(function (f) { return '<div class="tlrow"><span class="tm">' + esc(fmt(f.ts)) + '</span><div class="grow"><b class="mono small">' + esc(f.kind) + '</b>（重試 ' + f.attempts + ' 次）<br><span class="muted small">' + esc(f.detail) + '</span></div></div>'; }).join('') +
+  var fl = D.failures.length ? D.failures.map(function (f) { return '<div class="tlrow"><span class="tm dt">' + esc(fmt(f.ts)) + '</span><div class="grow"><b class="mono small">' + esc(f.kind) + '</b>（重試 ' + f.attempts + ' 次）<br><span class="muted small">' + esc(f.detail) + '</span></div></div>'; }).join('') +
     '<div class="row" style="margin-top:10px"><button type="button" class="btn" onclick="fixAll(\'rerun\')">補跑關聯</button><button type="button" class="btn outline" onclick="fixAll(\'mark\')">標記已覆核</button></div>' :
     '';
   var fail = '<div class="card"><h3>處理失敗' + (D.failures.length ? '（' + D.failures.length + '）' : '') + '</h3>' + (D.failures.length ? fl : '<div class="small ok">沒有待覆核的失敗。</div>') + (lv && S.stats && S.stats.unassigned && !D.failures.length ? '<div class="row" style="margin-top:8px"><span class="small grow">' + S.stats.unassigned + ' 筆告警尚未歸類。</span><button type="button" class="btn" onclick="fixAll(\'rerun\')">補跑關聯</button></div>' : '') + '</div>';
   var token = '<div class="card"><h3>存取 Token</h3><div class="muted small" style="margin-bottom:8px">查看實際資料、匯入與變更狀態都需要。只存在這台裝置，輸入後不再顯示。</div><div class="small" style="margin-bottom:6px">狀態：' + (hasToken() ? '<b class="ok">已設定</b>' : '<b>尚未設定</b>') + '</div>' +
     '<input type="password" id="tok" autocomplete="off" placeholder="貼上 Token" aria-label="存取 Token"><div class="row" style="margin-top:8px"><button type="button" class="btn" onclick="setToken()">儲存 Token</button><button type="button" class="btn outline" onclick="clearToken()">清除</button></div></div>';
   var source = '<div class="card"><h3>資料來源</h3><div class="muted small" style="margin-bottom:8px">示範資料為合成內容，操作不會寫入資料庫。</div><select onchange="load(this.value)" aria-label="資料來源">' + selOpts([['live', '實際資料'], ['full', '示範資料：三區 24 站'], ['fail', '示範資料：含處理失敗'], ['empty', '示範資料：空白狀態']], S.mode) + '</select></div>';
-  var service = '<div class="card"><h3>服務狀態</h3>' + chk + '<h3 style="margin-top:14px">停用開關</h3><div class="muted small" style="margin-bottom:4px">於 Cloudflare 密鑰設定，此處僅供查看。</div>' + sw + '</div>';
+  var service = '<div class="card"><h3>服務狀態</h3>' + chk + '<h3 style="margin-top:14px">停用開關</h3><div class="muted small" style="margin-bottom:4px">於 Cloudflare 密鑰設定，此處僅供查看。</div>' + sw + '<div class="muted small" style="margin-top:10px">介面版本 v1.4.4</div>' + '</div>';
   return '<div class="ov-grid"><div>' + token + source + '</div><div>' + fail + service + '</div></div>';
 }
 
@@ -884,7 +917,14 @@ function render() {
   var blocked = S.mode === 'live' && S.err && !S.loaded && S.view !== 'system';
   var v = blocked ? lockCard() : { overview: vOverview, incidents: vIncidents, alarms: vAlarms, import: vImport, system: vSystem }[S.view]();
   var title = TITLES[S.view];
-  el('main').innerHTML = '<h2' + (S.view === 'incidents' && S.detail ? ' class="m-only"' : '') + '>' + title + '</h2>' + v;
+  var lp = document.querySelector('.view-detail .listpane'), ly = lp ? lp.scrollTop : 0;
+  el('main').innerHTML = '<h2' + (S.view === 'incidents' && S.detail ? ' hidden' : '') + '>' + title + '</h2>' + v;
+  lp = document.querySelector('.view-detail .listpane');
+  if (lp) {
+    lp.scrollTop = ly;
+    var on = lp.querySelector('.sel');
+    if (on && (on.offsetTop < lp.scrollTop || on.offsetTop + on.offsetHeight > lp.scrollTop + lp.clientHeight)) lp.scrollTop = on.offsetTop - 60;
+  }
   var back = keep && el(keep.id);
   if (back) { back.value = keep.v; back.focus({ preventScroll: true }); try { back.setSelectionRange(keep.a, keep.b); } catch (e) { /* 不支援選取範圍的欄位 */ } }
   renderNav();
