@@ -6,8 +6,6 @@
  * 這是 2026 年 Cloudflare 官方推薦的新專案架構（取代舊的 Pages + Pages Functions 分離模式）。
  *
  * ⚠️ 這是真正的執行入口，對應 wrangler.toml 的 main = "src/index.js"。
- * functions/api/[[path]].js 是舊版 Pages Functions 慣例路徑，在本專案架構下不會被執行，
- * 若之後要再改路由邏輯，請改這支檔案，不要改 functions/ 底下那份。
  *
  * CORS：白名單模式。只有在 ALLOWED_ORIGINS 清單內的來源才會拿到
  * Access-Control-Allow-Origin，其餘跨網域來源不給 CORS 標頭（瀏覽器會擋下）。
@@ -19,7 +17,44 @@
 import { handleHealth } from '../workers/routes/health.js';
 import { handleIngestCsv } from '../workers/routes/ingest.js';
 import { handleWebhook } from '../workers/routes/webhook.js';
-import { handleListIncidents, handleGetIncidentDetail, handleListAlarms, handleUpdateIncidentStatus } from '../workers/routes/query.js';
+import { handleListIncidents, handleGetIncidentDetail, handleListAlarms, handleUpdateIncidentStatus, handleStats, handleResolveFailures, handleCorrelate, handleAddNote, handleListImports, handleListFailures } from '../workers/routes/query.js';
+import { errorRes } from '../workers/lib/http.js';
+import { guardRead } from '../workers/lib/auth.js';
+import { handleQueue } from '../workers/consumer.js';
+
+// 固定路徑路由表；各 handler 自行檢查 HTTP 方法
+var ROUTES = {
+  '/api/health': handleHealth,
+  '/api/alarms/import': handleIngestCsv,
+  '/api/alarms/webhook': handleWebhook,
+  '/api/alarms': handleListAlarms,
+  '/api/incidents': handleListIncidents,
+  '/api/stats': handleStats,
+  '/api/failures/resolve': handleResolveFailures,
+  '/api/failures': handleListFailures,
+  '/api/imports': handleListImports,
+  '/api/correlate': handleCorrelate
+};
+
+// 免費額度用盡時 D1 會回傳固定文字；轉成機器可讀錯誤碼，前端顯示額度說明
+function isD1Quota(e) {
+  return /exceeded D1'?s? free tier|daily row (read|write) limit/i.test((e && e.message) || '');
+}
+
+// GET 端點（除 /api/health 外）一律先驗證 Token，再進入查詢
+async function route(path, request, env) {
+  if (request.method === 'GET' && path !== '/api/health') {
+    var denied = await guardRead(request, env);
+    if (denied) return denied;
+  }
+  if (Object.prototype.hasOwnProperty.call(ROUTES, path)) return ROUTES[path](request, env);
+  var notes = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)\/notes$/);
+  if (notes) return handleAddNote(request, env, notes[1]);
+  var match = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)$/);
+  if (!match) return errorRes('找不到路由: ' + path, 404);
+  var handler = request.method === 'PATCH' ? handleUpdateIncidentStatus : handleGetIncidentDetail;
+  return handler(request, env, match[1]);
+}
 
 // CORS 白名單：正式前端網域 + 保留的測試彈性。
 // 正式前端與 API 同網域，其實不需要列入（同源不觸發 CORS），
@@ -52,13 +87,6 @@ function corsHeadersFor(request) {
   };
 }
 
-function jsonErr(msg, status) {
-  return new Response(JSON.stringify({ ok: false, error: msg }), {
-    status: status || 400,
-    headers: { 'Content-Type': 'application/json' }
-  });
-}
-
 function withCors(response, request) {
   var newHeaders = new Headers(response.headers);
   var corsHeaders = corsHeadersFor(request);
@@ -86,38 +114,22 @@ export default {
       }
 
       try {
-        var response;
-
-        if (path === '/api/health') {
-          response = await handleHealth(request, env);
-        } else if (path === '/api/alarms/import') {
-          response = await handleIngestCsv(request, env);
-        } else if (path === '/api/alarms/webhook') {
-          response = await handleWebhook(request, env);
-        } else if (path === '/api/alarms') {
-          response = await handleListAlarms(request, env);
-        } else if (path === '/api/incidents') {
-          response = await handleListIncidents(request, env);
-        } else {
-          var incidentMatch = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)$/);
-          if (incidentMatch) {
-            if (request.method === 'PATCH') {
-              response = await handleUpdateIncidentStatus(request, env, incidentMatch[1]);
-            } else {
-              response = await handleGetIncidentDetail(request, env, incidentMatch[1]);
-            }
-          } else {
-            response = jsonErr('找不到路由: ' + path, 404);
-          }
-        }
+        var response = await route(path, request, env);
 
         return withCors(response, request);
       } catch (e) {
-        return withCors(jsonErr('伺服器內部錯誤: ' + (e.message || String(e)), 500), request);
+        console.error('API 錯誤: ' + (e.message || String(e)));
+        if (isD1Quota(e)) return withCors(errorRes('今日免費額度已用完，台灣時間 08:00 重置', 503, 'QUOTA_D1'), request);
+        return withCors(errorRes('伺服器內部錯誤', 500), request);
       }
     }
 
     // 其餘請求（Dashboard 本體 dist/index.html 等）交給靜態資產處理
     return env.ASSETS.fetch(request);
+  },
+
+  // Queue 消費者與 fetch 同一個 Worker，隨主 Worker 一併部署
+  async queue(batch, env) {
+    return handleQueue(batch, env);
   }
 };

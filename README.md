@@ -1,5 +1,90 @@
 # OSS Alarm Intelligence — Cloudflare 純邊緣運算作品線
 
+![test](https://github.com/alaakita-code/oss-alarm-intelligence/actions/workflows/test.yml/badge.svg)
+
+## Problem Statement
+
+同一站點的故障常在短時間內觸發多筆告警。本專案依站點與 15 分鐘時間窗把告警併成 Incident，依規則權重排出根因候選，供人工判斷。
+
+## Architecture
+
+```text
+CSV  ─ handleIngestCsv ─► D1 ─┐
+                              ├─► Queue ─► queue()（同一 Worker）─► correlate
+Webhook ─ handleWebhook ──────┘                 │              ├ joinExisting
+          （requireWrite）                       │              └ createIncident
+                                  recordFailure ◄┘（失敗）          │
+Dashboard ◄─ handleStats / handleList* ◄──────── D1 ◄──────────────┘
+```
+
+| 檔案 | 職責 |
+|---|---|
+| `src/index.js` | 路由表與 CORS |
+| `workers/routes/` | 各 API；`ingest.js` 分為 `parseRows`、`excludeExisting`、`backupToR2`、`insertAlarms` |
+| `workers/consumer.js` | 訊息分派、失敗紀錄 |
+| `workers/lib/correlate.js` | 併案與建案 |
+| `workers/lib/ai.js`、`auth.js`、`http.js` | AI 摘要、寫入守衛、共用回應 |
+
+## Tech Stack
+
+Cloudflare Workers（Static Assets）、D1、Queues、Workers AI（選用）、ES5 單檔前端、Python（規則生成與交叉驗證）、Node 22 `node:test` 與 `node:sqlite`。
+
+## Features
+
+- CSV 匯入、Webhook、重複告警略過
+- 時間窗併案：同站、時間窗內、未解決的事件併入；重送不重複建立
+- 寫入需 Token、停用開關、背景失敗通知與人工覆核
+- 手機底部功能列、桌機側欄
+- 操作介面（v1.4.0）：總覽、事件（搜尋、篩選、排序、歸類原因與時間軸、狀態歷程、備註）、告警、匯入預覽與歷史、系統與覆核；讀取與寫入皆需 Token；另有示範模式（合成資料）
+
+| 手機 | 桌機 |
+|---|---|
+| ![手機總覽](docs/screenshots/mobile-overview.png) | ![桌機總覽](docs/screenshots/desktop-overview.png) |
+
+## How to Run
+
+- 雲端部署：見 [docs/DEPLOY.md](docs/DEPLOY.md)
+- 本機：`npm run dev`（需 wrangler；v1.1 未以 wrangler 實跑，待確認）
+- Docker：待確認（未提供 Dockerfile，Workers 執行環境非容器部署）
+
+## Testing
+
+`npm test`（本專案使用 Node 測試執行器，非 pytest）。需 Node 22 以上與 Python 3。覆蓋率：待確認（未量測）。
+
+## CI/CD
+
+`.github/workflows/test.yml` 於 push 與 PR 執行 `npm test`。GitHub 上首次執行結果：待確認。部署為人工步驟。
+
+## Results
+
+本機執行：normalize 20/20、CSV 解析 9/9、規則交叉驗證 15 組、整合測試 12/12。以上為本機模擬環境，非 Cloudflare 實機驗收。
+
+v1.4.0：整合測試 25/25；瀏覽器端對端（390px、1280px，各 23 項檢查，含 Token、事件處理、匯入、額度用盡與寫入停用狀態）本機通過，未納入 CI。
+
+## Future Improvements
+
+- 規則檔與 v1.2 原檔核對（待確認）
+- 不含時區的時間字串目前依 UTC 解讀，是否改為台灣時間需決定
+- 無法辨識的嚴重度目前視為 `warning`，未提示
+- 查詢 API 目前公開；放入真實資料前需加上驗證
+- 大批匯入在免費方案的單次執行上限（待確認）
+
+## 版本差異紀錄（v1.1）
+
+| 原記載 | 現況與原因 |
+|---|---|
+| Pages + `functions/api/` | 改為單一 Worker，入口 `src/index.js` |
+| Webhook 失敗即保留重試 | 另加固定 ID 與交易寫入，重送不重複 |
+| 只有 Webhook 驗證 Token | 匯入與狀態變更也需 Token；未設定即停用 |
+| 兩個 Worker（主 Worker＋手動貼上的 consumer） | v1.2 合併為單一 Worker：`fetch` 與 `queue` 同檔部署，不再需要 standalone 與 `wrangler.consumer.toml` |
+| llama-3-8b-instruct | 該模型已停用，改用 `llama-3.1-8b-instruct-fast`，可用 `AI_MODEL` 覆寫 |
+| AC-1 原始 CSV 落地 R2 | R2 未開通，略過；稽核紀錄的 `r2_ref` 存空字串 |
+
+---
+
+## 附錄：v1.0 原始紀錄
+
+
 ALAAKITA 企業級作品集的第二條產品線：不動 v1.2（FastAPI + PostgreSQL），
 新開一條純 Cloudflare Serverless/Edge 專案，聚焦 OSS 告警智慧分析單一場景做深。
 
@@ -22,9 +107,9 @@ CSV匯入 / Webhook
    Dashboard (ZeroKit單檔HTML) ── D1為主，離線時 localStorage 備援
 ```
 
-## 已知限制（[ASSUME] 需人工核對）
+## 已知限制（待確認 需人工核對）
 
-⚠️ **`rules/rca_rules.yaml` 的欄位結構為 `[ASSUME]`**，是依過去對話片段重建，
+⚠️ **`rules/rca_rules.yaml` 的欄位結構為 `待確認`**，是依過去對話片段重建，
 非直接讀取 v1.2 原始 `rca_rules.yaml`。請比對 v1.2 的
 `backend/rules/rca_rules.yaml` 與 `rules_loader.py` 驗證邏輯後修正本檔，
 修正後重新執行 `rules/build.py` 重新生成引擎。
@@ -34,7 +119,7 @@ CSV匯入 / Webhook
 ```
 oss-alarm-intelligence/
 ├── rules/
-│   ├── rca_rules.yaml       ← SSOT 唯一事實來源（[ASSUME]，待核對）
+│   ├── rca_rules.yaml       ← SSOT 唯一事實來源（待確認，待核對）
 │   ├── build.py             ← 生成器：讀yaml，吐出 rca_engine.py + rca_engine.js
 │   ├── rca_engine.py        ← 自動生成，禁止手改
 │   ├── rca_engine.js        ← 自動生成，禁止手改
@@ -65,65 +150,25 @@ oss-alarm-intelligence/
 
 ## 部署步驟
 
-有兩條路線，依你的環境選擇：
+單一 Worker（`wrangler.toml`）同時提供儀表板、API 與 Queue 消費者，部署只有一條路徑。
 
-### 路線A：有電腦終端（wrangler CLI，功能較完整）
-
-⚠️ **重要**：Cloudflare Pages 不能直接跑 Queue Consumer，兩者是分開部署的 Worker，
-用兩份 wrangler 設定檔（`wrangler.toml` 給 Pages，`wrangler.consumer.toml` 給 Consumer）。
+### 路線A：有終端（wrangler CLI）
 
 ```bash
-npm install -g wrangler
-wrangler login
-
-# 1. 建立 D1 資料庫，把回傳的 database_id 同時填入
-#    wrangler.toml 與 wrangler.consumer.toml 兩份檔案
-wrangler d1 create oss-alarm-db
-wrangler d1 migrations apply oss-alarm-db --local
+npm install -g wrangler && wrangler login
+wrangler d1 create oss-alarm-db            # 回傳的 database_id 填入 wrangler.toml
 wrangler d1 migrations apply oss-alarm-db --remote
-
-# 2. 建立 R2 bucket
-wrangler r2 bucket create oss-alarm-raw
-
-# 3. 建立 Queues
 wrangler queues create oss-alarm-ingest-queue
 wrangler queues create oss-alarm-ingest-dlq
-
-# 4. 設定 webhook 認證 token（Pages 專案用）
-wrangler pages secret put INGEST_TOKEN
-echo "INGEST_TOKEN=dev-token" > .dev.vars
-
-# 5. 本地開發（Dashboard + API）
-wrangler pages dev dist --compatibility-date=2025-01-01
-
-# 6. 部署 Pages（Dashboard + API）
-wrangler pages deploy dist
-
-# 7. 部署 Queue Consumer（獨立 Worker，务必額外執行這一步，否則背景關聯分析不會運作）
-wrangler deploy --config wrangler.consumer.toml
+wrangler secret put INGEST_TOKEN            # 互動輸入，不寫入檔案
+wrangler deploy                             # 儀表板、API、Queue 消費者一次部署
 ```
 
-### 路線B：只有手機，無終端環境（全程網頁操作）
+本機開發：`.dev.vars` 放測試用 Token（已列入 `.gitignore`），執行 `wrangler dev`。
 
-1. **GitHub**：新建 repo，把本專案所有檔案（保持資料夾結構）上傳
-2. **Cloudflare Pages**：`dash.cloudflare.com` → Workers & Pages → Create → Pages →
-   Connect to Git → 選該 repo → Build output directory 填 `dist`
-3. **建立資源**（Workers & Pages 側邊欄，純點擊操作）：
-   - D1 → Create database（名稱 `oss-alarm-db`）→ 進 Console 分頁貼上
-     `migrations/0001_init.sql` 全文並執行
-   - R2 → Create bucket（名稱 `oss-alarm-raw`）
-   - Queues → Create queue（名稱 `oss-alarm-ingest-queue`，DLQ 可選）
-4. **綁定 Pages 專案**：該 Pages 專案 → Settings → Functions → Bindings，
-   把 D1/R2/Queue(producer)/Workers AI 逐一用下拉選單綁定
-5. **部署 Queue Consumer**（獨立 Worker，不透過 Git，因為要用單檔貼上）：
-   - Workers & Pages → Create → **Workers**（不是 Pages）→ Edit Code
-   - 貼上 `workers/consumer.standalone.js`**全文**（⚠️ 不是 `consumer.js`，
-     standalone 版已內嵌 rca_engine 與 normalize 邏輯，不依賴其他檔案的 import）
-   - Deploy 後進 Settings → Bindings，綁定 D1/R2/Queue(consumer端)/Workers AI
+### 路線B：只有手機（Cloudflare 網頁介面 + Git 連動）
 
-⚠️ **路線B的已知限制**：`consumer.standalone.js` 是手動合併版，若之後修改
-`rca_rules.yaml` 重新生成規則，必須手動重新複製對應區塊貼回這支單檔（見檔案內註解），
-無法像路線A一樣單純跑 `wrangler deploy` 自動同步。
+步驟見 `docs/DEPLOY.md`。主 Worker 連接 GitHub 後，合併到主分支即自動部署，無需手動貼上程式碼。
 
 ## 驗收條件對照（SDD）
 
@@ -131,7 +176,7 @@ wrangler deploy --config wrangler.consumer.toml
 |---|---|---|
 | AC-1 | CSV匯入：imported+skipped=總筆數、原始檔落地R2不覆寫、正規化純函式 | ✅ |
 | AC-2 | Webhook：立即回202、原始payload先進Queue | ✅ |
-| AC-3 | 時間窗關聯：讀規則庫非寫死、純函式deterministic | ✅（[ASSUME]規則內容待核對） |
+| AC-3 | 時間窗關聯：讀規則庫非寫死、純函式deterministic | ✅（待確認規則內容待核對） |
 | AC-4 | AI摘要：逾時/失敗自動fallback、繁中台灣用語 | ✅ |
 | AC-5 | 離線快取：明確標示「離線快取模式」+ 時間戳 | ✅ |
 

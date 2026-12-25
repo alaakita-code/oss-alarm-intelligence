@@ -1,11 +1,14 @@
 # wrangler.toml — Cloudflare Workers（含 Static Assets）設定
 # 2026 年 Cloudflare 官方推薦架構：單一 Worker 同時服務 Dashboard 靜態檔案與 /api/* 邏輯。
 # 取代舊版「Pages + Pages Functions」分離模式。
-# ⚠️ Queue Consumer 仍是獨立 Worker，設定在 wrangler.consumer.toml，不能塞在這裡一起跑。
+# Queue 消費者（queue 處理器）與 API 同一個 Worker，一次部署。
 
 name = "oss-alarm-intelligence"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
+
+# 部署時保留後台已設定的文字變數；Token 與停用開關一律使用 Secrets
+keep_vars = true
 
 [assets]
 directory = "dist"
@@ -26,10 +29,21 @@ migrations_dir = "migrations"
 # binding = "RAW_BUCKET"
 # bucket_name = "oss-alarm-raw"
 
-# ---- Queues (Producer 端，本 Worker 只送訊息，不消費) ----
+# ---- Queues（同一個 Worker 既送訊息也消費）----
 [[queues.producers]]
 binding = "ALARM_QUEUE"
 queue = "oss-alarm-ingest-queue"
+
+[[queues.consumers]]
+queue = "oss-alarm-ingest-queue"
+max_batch_size = 10
+max_retries = 3
+max_concurrency = 1   # 避免同站告警並行關聯而重複建立事件
+dead_letter_queue = "oss-alarm-ingest-dlq"
+
+# ---- Workers AI（選用；AI_DISABLED=1 時不呼叫）----
+[ai]
+binding = "AI"
 
 # ---- Secrets ----
 # wrangler secret put INGEST_TOKEN

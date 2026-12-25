@@ -32,7 +32,7 @@ def load_catalog(path):
 
 def validate_catalog(data):
     """
-    對齊 [ASSUME] 版 rules_loader.py 驗證邏輯：
+    對齊 待確認 版 rules_loader.py 驗證邏輯：
       - 缺欄位 → 該筆規則視為無效，跳過
       - regex 無法編譯 → 該筆規則視為無效，跳過
       - id 重複 → 只保留第一筆，其餘跳過

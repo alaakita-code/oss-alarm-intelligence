@@ -1,4 +1,6 @@
 // workers/routes/health.js
+import { jsonRes } from '../lib/http.js';
+
 export async function handleHealth(request, env) {
   var checks = {
     d1: false,
@@ -18,11 +20,8 @@ export async function handleHealth(request, env) {
   checks.queue = !!env.ALARM_QUEUE;
   checks.ai = !!env.AI;
 
-  // R2為選用資源，健康判定只看D1/Queue/AI（核心功能依賴項）
-  var allOk = checks.d1 && checks.queue && checks.ai;
+  // R2為選用資源，健康判定只看D1/Queue；AI 為選用（失敗時自動退回規則建議），僅回報狀態
+  var allOk = checks.d1 && checks.queue;
 
-  return new Response(JSON.stringify({ ok: allOk, checks: checks }), {
-    status: allOk ? 200 : 503,
-    headers: { 'Content-Type': 'application/json' }
-  });
+  return jsonRes({ ok: allOk, checks: checks }, allOk ? 200 : 503);
 }
