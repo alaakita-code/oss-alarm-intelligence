@@ -1,4 +1,4 @@
-# 查詢與管理 API（v1.4.0）
+# 查詢與管理 API（v1.4.3）
 
 所有 GET 端點（`/api/health` 除外）需帶標頭 `X-Ingest-Token`。錯誤回應格式：`{ "ok": false, "error": "…", "code": "…" }`。
 
@@ -16,7 +16,7 @@
 | status | open、acknowledged、resolved |
 | severity | critical、major、minor、warning（事件內含該嚴重度的告警） |
 | site | 站點代碼 |
-| q | 關鍵字（事件編號、站點、建議、AI 摘要），最長 64 字，`%`、`_` 視為一般字元 |
+| q | 關鍵字（事件編號、站點、建議、AI 摘要），最長 48 位元組（中文約 16 字），`%`、`_` 視為一般字元 |
 | sort | created_desc（預設）、created_asc、updated_desc |
 | limit、offset | 預設 50、最多 200；offset 最多 10000 |
 

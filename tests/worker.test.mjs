@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createD1 } from './helpers/d1.mjs';
 import app from '../src/index.js';
+import { readFileSync } from 'node:fs';
+import { RULES } from '../rules/rca_engine.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const TOKEN = 'unit-test-only';
@@ -310,4 +312,59 @@ test('事件列表附根因告警描述 root_text', async () => {
   s.DB.raw.prepare('INSERT INTO incidents (id, site_id, root_cause_alarm_id, status, created_at, updated_at) VALUES (?,?,?,?,?,?)').run('inc-r', 'S1', 'r1', 'open', now, now);
   const r = (await s.call('GET', '/api/incidents', null, TOKEN)).data.incidents[0];
   assert.equal(r.root_text, '傳輸中斷');
+});
+
+test('介面顯示的規則權重與規則引擎一致', () => {
+  const html = readFileSync(root + '/dist/index.html', 'utf8');
+  const table = html.match(/var RULE_W = \{([^}]*)\}/)[1];
+  const shown = Object.fromEntries([...table.matchAll(/'([^']+)': (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const demo = JSON.parse(readFileSync(root + '/dist/demo-data.js', 'utf8').match(/var DEMO = (.*);/)[1]);
+  const engine = Object.fromEntries(RULES.filter((r) => r.enabled && r.id !== 'R-DEFAULT').map((r) => [r.id, r.severity_weight]));
+  assert.deepEqual(shown, engine);
+  for (const i of demo.incidents) assert.equal(i.weight, RULES.find((r) => r.id === i.rule).severity_weight, i.id);
+});
+
+test('匯入 500 筆：全部歸類，且每次執行的 D1 查詢不超過 50 次', async () => {
+  const s = setup();
+  let n = 0;
+  let max = 0;
+  const real = s.DB.prepare;
+  s.DB.prepare = (sql) => { n += 1; max = Math.max(max, n); return real(sql); };
+  const rows = Array.from({ length: 500 }, (_, i) => 'P' + (i % 120) + ',' + ['小區離線', '傳輸中斷', '電力異常'][i % 3] + ',major,' + (T0 + i * 40)).join('\n');
+  const r = await s.call('POST', '/api/alarms/import', s.csv('site_id,description,severity,timestamp\n' + rows), TOKEN);
+  assert.equal(r.data.imported, 500);
+  let rounds = 0;
+  while (s.sent.length) { n = 0; rounds += 1; assert.equal((await s.deliver(s.sent.shift())).retried, false); assert.ok(rounds < 50); }
+  assert.ok(max <= 50, 'queries=' + max);
+  assert.equal(s.count('alarms', 'incident_id IS NULL'), 0);
+});
+test('分批處理的歸類結果與一次處理相同', async () => {
+  const { correlateAlarms } = await import('../rules/rca_engine.js');
+  const s = setup();
+  const list = Array.from({ length: 130 }, (_, i) => ({ site_id: 'Q' + (i % 4), text: ['小區離線', '市電中斷', '其他', '傳輸中斷'][(i * 7) % 4], ts: T0 + i * 55 }));
+  await s.call('POST', '/api/alarms/import', s.csv('site_id,description,severity,timestamp\n' + list.map((a) => a.site_id + ',' + a.text + ',major,' + a.ts).join('\n')), TOKEN);
+  while (s.sent.length) await s.deliver(s.sent.shift());
+  const got = s.DB.raw.prepare('SELECT i.site_id s, MIN(a.ts) t, COUNT(*) n, i.root_cause_rule_id r FROM incidents i JOIN alarms a ON a.incident_id = i.id GROUP BY i.id ORDER BY s, t').all().map((x) => ({ ...x }));
+  const byId = Object.fromEntries(list.map((a, i) => [i, a]));
+  const want = correlateAlarms(list.map((a, i) => ({ ...a, id: String(i) }))).map((x) => ({ s: x.site_id, t: Math.min(...x.alarm_ids.map((k) => byId[k].ts)), n: x.alarm_ids.length, r: x.root_cause_rule_id })).sort((a, b) => a.s.localeCompare(b.s) || a.t - b.t);
+  assert.deepEqual(got, want);
+});
+test('中文關鍵字超過 D1 的 LIKE 長度上限時自動截短', async () => {
+  const s = setup();
+  let pattern = '';
+  const real = s.DB.prepare;
+  s.DB.prepare = (sql) => { const st = real(sql); const bind = st.bind; st.bind = (...a) => { pattern = a.find((x) => /^%/.test(x)) || pattern; return bind(...a); }; return st; };
+  assert.equal((await s.call('GET', '/api/alarms?q=' + encodeURIComponent('傳輸中斷'.repeat(16)), null, TOKEN)).status, 200);
+  assert.ok(Buffer.byteLength(pattern) <= 50 && pattern.length > 10);
+});
+
+test('示範資料與後端歸類結果一致，且每種狀況至少兩筆事件', async () => {
+  const demo = JSON.parse(readFileSync(root + '/dist/demo-data.js', 'utf8').match(/var DEMO = (.*);/)[1]);
+  const s = setup();
+  const r = await s.call('POST', '/api/alarms/import', s.csv(readFileSync(root + '/docs/samples/demo-alarms.csv', 'utf8')), TOKEN);
+  assert.equal(r.data.imported, demo.alarms.length);
+  while (s.sent.length) await s.deliver(s.sent.shift());
+  const got = s.DB.raw.prepare('SELECT i.site_id s, COUNT(*) n, i.root_cause_rule_id r, MIN(a.ts) t FROM incidents i JOIN alarms a ON a.incident_id = i.id GROUP BY i.id ORDER BY t, s').all().map((x) => [x.s, x.n, x.r]);
+  assert.deepEqual(got, demo.incidents.slice().sort((a, b) => a.at - b.at || a.site.localeCompare(b.site)).map((i) => [i.site, i.alarms.length, i.rule]));
+  for (const sc of demo.scenarios) assert.ok(demo.incidents.filter((i) => i.sc === sc.id).length >= 2, sc.id);
 });

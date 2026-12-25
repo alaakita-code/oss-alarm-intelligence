@@ -1,6 +1,6 @@
 {
   "name": "oss-alarm-intelligence",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "description": "OSS 告警智慧分析平台（Cloudflare Workers）",
   "scripts": {
@@ -11,6 +11,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply oss-alarm-db --remote",
     "r2:create": "wrangler r2 bucket create oss-alarm-raw",
     "queue:create": "wrangler queues create oss-alarm-ingest-queue && wrangler queues create oss-alarm-ingest-dlq",
+    "build:demo": "node scripts/build_demo.mjs",
     "test": "node tests/normalize.test.js && node tests/csv_parse.test.js && python3 rules/fixtures/cross_validate.py && node --test tests/worker.test.mjs"
   },
   "devDependencies": {

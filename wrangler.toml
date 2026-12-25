@@ -36,7 +36,7 @@ queue = "oss-alarm-ingest-queue"
 
 [[queues.consumers]]
 queue = "oss-alarm-ingest-queue"
-max_batch_size = 10
+max_batch_size = 1    # 每則訊息單獨執行，避免合計超過免費方案每次 50 次查詢的上限
 max_retries = 3
 max_concurrency = 1   # 避免同站告警並行關聯而重複建立事件
 dead_letter_queue = "oss-alarm-ingest-dlq"

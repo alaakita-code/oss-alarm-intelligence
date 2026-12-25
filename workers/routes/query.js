@@ -18,11 +18,15 @@ function clampOffset(value) {
   return n > 0 ? Math.min(n, 10000) : 0;
 }
 
-// LIKE 關鍵字：限制長度並跳脫 % _ \
+// LIKE 關鍵字：跳脫 % _ \，並限制於 D1 的 50 位元組上限內
 function likePattern(text) {
-  var t = String(text || '').trim().slice(0, 64);
-  if (!t) return null;
-  return '%' + t.replace(/[\\%_]/g, function (c) { return '\\' + c; }) + '%';
+  var out = '';
+  for (var ch of String(text || '').trim()) {
+    var next = out + (/[\\%_]/.test(ch) ? '\\' + ch : ch);
+    if (new TextEncoder().encode(next).length > 48) break;
+    out = next;
+  }
+  return out ? '%' + out + '%' : null;
 }
 
 function timeParam(value) {

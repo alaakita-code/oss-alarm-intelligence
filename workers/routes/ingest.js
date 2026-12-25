@@ -21,11 +21,6 @@ import { jsonRes, errorRes, nowSec } from '../lib/http.js';
 // 單批最大匯入筆數。超過就明確拒絕，而不是讓它撞到D1/Worker限制默默失敗。
 var MAX_ROWS_PER_IMPORT = 5000;
 
-// 跨批次重複檢查時，site_id IN (...) 查詢每批最多帶入的參數數量，
-// 避免單次SQL參數過多（D1/SQLite有參數數量上限），超過就分批查詢再合併結果。
-// D1 單一查詢最多 100 個綁定參數（另有 minTs、maxTs 兩個）
-var DEDUPE_QUERY_CHUNK_SIZE = 90;
-
 var MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 function uuid() {
@@ -34,14 +29,6 @@ function uuid() {
 
 function dedupeKey(siteId, rawText, ts) {
   return siteId + '|' + rawText + '|' + ts;
-}
-
-function chunkArray(arr, size) {
-  var chunks = [];
-  for (var i = 0; i < arr.length; i += size) {
-    chunks.push(arr.slice(i, i + size));
-  }
-  return chunks;
 }
 
 // best-effort記錄批次稽核資料。失敗不拋出，回傳boolean供呼叫端組裝警告訊息。
@@ -60,21 +47,10 @@ async function tryRecordImportBatch(env, batchId, filename, importedCount, skipp
 // best-effort：查詢失敗時回傳null（呼叫端會略過跨批次重複檢查並附上警告，不阻擋匯入）。
 async function fetchExistingKeys(env, siteIds, minTs, maxTs) {
   if (siteIds.length === 0) return new Set();
-  var existingKeys = new Set();
-  var chunks = chunkArray(siteIds, DEDUPE_QUERY_CHUNK_SIZE);
-  for (var c = 0; c < chunks.length; c++) {
-    var chunk = chunks[c];
-    var placeholders = chunk.map(function () { return '?'; }).join(',');
-    var sql = 'SELECT site_id, raw_text, ts FROM alarms WHERE site_id IN (' + placeholders + ') AND ts >= ? AND ts <= ?';
-    var stmt = env.DB.prepare(sql);
-    var bindArgs = chunk.concat([minTs, maxTs]);
-    var res = await stmt.bind.apply(stmt, bindArgs).all();
-    var rows = (res && res.results) || [];
-    for (var r = 0; r < rows.length; r++) {
-      existingKeys.add(dedupeKey(rows[r].site_id, rows[r].raw_text, rows[r].ts));
-    }
-  }
-  return existingKeys;
+  var res = await env.DB.prepare(
+    'SELECT site_id, raw_text, ts FROM alarms WHERE site_id IN (SELECT value FROM json_each(?)) AND ts >= ? AND ts <= ?'
+  ).bind(JSON.stringify(siteIds), minTs, maxTs).all();
+  return new Set(res.results.map(function (r) { return dedupeKey(r.site_id, r.raw_text, r.ts); }));
 }
 
 // 逐列正規化，並排除同批次內的重複列
@@ -136,14 +112,13 @@ async function backupToR2(env, batchId, text, warnings) {
   }
 }
 
-// 核心路徑：單一交易寫入告警
+// 核心路徑：以單一查詢寫入整批告警（免費方案每次執行的查詢次數有限）
 function insertAlarms(env, candidates, r2Key, batchId, now) {
-  return env.DB.batch(candidates.map(function (c) {
-    var a = c.alarm;
-    return env.DB.prepare(
-      'INSERT INTO alarms (id, site_id, raw_text, severity, ts, source, r2_ref, batch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).bind(uuid(), a.site_id, a.raw_text, a.severity, a.ts, 'csv_import', r2Key, batchId, now);
-  }));
+  var rows = candidates.map(function (c) { return [uuid(), c.alarm.site_id, c.alarm.raw_text, c.alarm.severity, c.alarm.ts]; });
+  return env.DB.prepare(
+    'INSERT INTO alarms (id, site_id, raw_text, severity, ts, source, r2_ref, batch_id, created_at) ' +
+    "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]'), json_extract(value, '$[4]'), 'csv_import', ?, ?, ? FROM json_each(?)"
+  ).bind(r2Key, batchId, now, JSON.stringify(rows)).run();
 }
 
 export async function handleIngestCsv(request, env) {

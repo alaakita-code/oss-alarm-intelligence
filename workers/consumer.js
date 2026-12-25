@@ -3,7 +3,7 @@
 // 可安全重送：告警與事件使用固定 ID，事件建立與告警回填在同一個 D1 batch 交易。
 
 import { normalizeAlarmRow } from './lib/normalize.js';
-import { correlate } from './lib/correlate.js';
+import { correlate, CORRELATE_CHUNK } from './lib/correlate.js';
 import { nowSec } from './lib/http.js';
 
 async function processWebhookAlarm(env, payload, alarmId) {
@@ -24,20 +24,20 @@ async function processWebhookAlarm(env, payload, alarmId) {
   await correlate(env, pending.results);
 }
 
+// 每次處理一批未歸類告警；仍有剩餘時送出同一則訊息接續處理
+async function correlateNext(env, body) {
+  var inBatch = body.type === 'correlate_batch';
+  var stmt = env.DB.prepare('SELECT id, site_id, raw_text, ts FROM alarms WHERE ' + (inBatch ? 'batch_id = ? AND ' : '') + 'incident_id IS NULL ORDER BY ts, id LIMIT ' + CORRELATE_CHUNK);
+  var rows = (await (inBatch ? stmt.bind(body.batch_id) : stmt).all()).results;
+  await correlate(env, rows);
+  if (rows.length === CORRELATE_CHUNK && env.CORRELATION_DISABLED !== '1') await env.ALARM_QUEUE.send(body);
+}
+
 async function handleMessage(env, msg) {
   var body = msg.body;
-  if (body.type === 'correlate_batch') {
-    var batchRows = await env.DB.prepare('SELECT * FROM alarms WHERE batch_id = ? AND incident_id IS NULL ORDER BY ts')
-      .bind(body.batch_id).all();
-    await correlate(env, batchRows.results);
-  } else if (body.type === 'correlate_pending') {
-    var pendingRows = await env.DB.prepare('SELECT * FROM alarms WHERE incident_id IS NULL ORDER BY ts LIMIT 200').all();
-    await correlate(env, pendingRows.results);
-  } else if (body.type === 'webhook_alarm') {
-    await processWebhookAlarm(env, body.payload, body.alarm_id || 'q-' + msg.id);
-  } else {
-    throw new Error('未知的 Queue 訊息 type: ' + body.type);
-  }
+  if (body.type === 'correlate_batch' || body.type === 'correlate_pending') await correlateNext(env, body);
+  else if (body.type === 'webhook_alarm') await processWebhookAlarm(env, body.payload, body.alarm_id || 'q-' + msg.id);
+  else throw new Error('未知的 Queue 訊息 type: ' + body.type);
 }
 
 // 失敗紀錄本身寫入失敗時只記 log，不影響重試

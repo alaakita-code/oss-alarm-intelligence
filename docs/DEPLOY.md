@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_failures_open ON failures(resolved_at);
 | 名稱 | 效果 |
 |---|---|
 | `WRITE_DISABLED` | 匯入、Webhook、改狀態停用；查詢照常 |
-| `CORRELATION_DISABLED` | 告警照收，不自動建案；恢復後到設定頁按「補跑關聯」，每次最多 200 筆 |
+| `CORRELATION_DISABLED` | 告警照收，不自動建案；恢復後到系統頁按「補跑關聯」，系統會每次 40 筆接續處理到完成 |
 | `AI_DISABLED` | 不呼叫 Workers AI，只用規則建議 |
 
 ## 失敗通知與人工覆核
