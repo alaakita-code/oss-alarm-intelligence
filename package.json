@@ -1,6 +1,6 @@
 {
   "name": "oss-alarm-intelligence",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "private": true,
   "description": "OSS 告警智慧分析平台（Cloudflare Workers）",
   "scripts": {

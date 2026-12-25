@@ -221,7 +221,7 @@ export async function handleIngestCsv(request, env) {
   try {
     await env.ALARM_QUEUE.send({ type: 'correlate_batch', batch_id: batchId });
   } catch (e) {
-    warnings.push('關聯分析佇列送出失敗，告警已成功匯入，但本批暫不會自動產生 Incident，請至設定頁按「補跑關聯」');
+    warnings.push('關聯分析佇列送出失敗，告警已成功匯入，但本批暫不會自動產生 Incident，請至系統頁按「補跑關聯」');
   }
 
   var response = {

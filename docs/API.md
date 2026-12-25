@@ -1,4 +1,4 @@
-# 查詢與管理 API（v1.4.5）
+# 查詢與管理 API（v1.4.6）
 
 所有 GET 端點（`/api/health` 除外）需帶標頭 `X-Ingest-Token`。錯誤回應格式：`{ "ok": false, "error": "…", "code": "…" }`。
 

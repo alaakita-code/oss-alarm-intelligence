@@ -22,7 +22,7 @@ import { errorRes } from '../workers/lib/http.js';
 import { guardRead } from '../workers/lib/auth.js';
 import { handleQueue } from '../workers/consumer.js';
 
-// 固定路徑路由表；各 handler 自行檢查 HTTP 方法
+// 固定路徑路由表
 var ROUTES = {
   '/api/health': handleHealth,
   '/api/alarms/import': handleIngestCsv,
@@ -41,19 +41,23 @@ function isD1Quota(e) {
   return /exceeded D1'?s? free tier|daily row (read|write) limit/i.test((e && e.message) || '');
 }
 
-// GET 端點（除 /api/health 外）一律先驗證 Token，再進入查詢
+// 寫入路由：由各 handler 以 guardWrite 檢查方法、停用開關與 Token
+var WRITE_ROUTES = ['/api/alarms/import', '/api/alarms/webhook', '/api/failures/resolve', '/api/correlate'];
+
+// 預設拒絕：除 /api/health 與寫入路由外，只接受 GET／HEAD，且一律先驗證 Token
 async function route(path, request, env) {
-  if (request.method === 'GET' && path !== '/api/health') {
+  var notes = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)\/notes$/);
+  if (notes) return handleAddNote(request, env, notes[1]);
+  var match = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)$/);
+  if (match && request.method === 'PATCH') return handleUpdateIncidentStatus(request, env, match[1]);
+  if (path !== '/api/health' && WRITE_ROUTES.indexOf(path) === -1) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return errorRes('Method not allowed', 405);
     var denied = await guardRead(request, env);
     if (denied) return denied;
   }
   if (Object.prototype.hasOwnProperty.call(ROUTES, path)) return ROUTES[path](request, env);
-  var notes = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)\/notes$/);
-  if (notes) return handleAddNote(request, env, notes[1]);
-  var match = path.match(/^\/api\/incidents\/([a-zA-Z0-9-]+)$/);
   if (!match) return errorRes('找不到路由: ' + path, 404);
-  var handler = request.method === 'PATCH' ? handleUpdateIncidentStatus : handleGetIncidentDetail;
-  return handler(request, env, match[1]);
+  return handleGetIncidentDetail(request, env, match[1]);
 }
 
 // CORS 白名單：正式前端網域 + 保留的測試彈性。
@@ -64,8 +68,7 @@ var ALLOWED_ORIGINS = [
 ];
 
 // CORS 白名單匹配：回傳這個 Origin 是否放行。
-// 額外允許 localhost / 127.0.0.1（任意 port）與 file:// 產生的 null origin，
-// 方便本機開發與獨立測試工具，同時不對任意公開網域開放。
+// 額外允許 localhost / 127.0.0.1（任意 port），供本機開發使用；不對其他網域開放。
 function isAllowedOrigin(origin) {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.indexOf(origin) !== -1) return true;

@@ -394,3 +394,16 @@ test('停機類建議的判斷式在前後端一致', () => {
   const body = (path) => readFileSync(root + path, 'utf8').match(/function isDisruptive\(text\) \{[\s\S]*?\n\}/)[0];
   assert.equal(body('dist/index.html'), body('workers/lib/ai.js'));
 });
+test('讀取端點不因更換 HTTP 方法而略過 Token 檢查', async () => {
+  const s = setup();
+  await s.deliver(hook('傳輸中斷', T0));
+  const id = s.DB.raw.prepare('SELECT id FROM incidents').get().id;
+  for (const path of ['/api/incidents', '/api/incidents/' + id, '/api/alarms', '/api/stats', '/api/imports', '/api/failures']) {
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'GET']) {
+      const res = await app.fetch(new Request('https://x.test' + path, { method }), s.env);
+      assert.ok(res.status === 401 || res.status === 405, method + ' ' + path + ' ' + res.status);
+      assert.ok(!(await res.text()).includes(id), method + ' ' + path);
+    }
+    assert.equal((await s.call('GET', path, null, TOKEN)).status, 200, path);
+  }
+});
