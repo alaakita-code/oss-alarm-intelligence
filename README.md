@@ -247,7 +247,3 @@ npm test
 - 擴充規則，涵蓋環境、時鐘同步等告警類型。
 - 測試通過後才允許部署。
 - 介面改用後端搜尋，支援查詢較早的資料。
-
----
-
-版本紀錄見 [STATE.md](STATE.md)，早期設計內容見 [docs/history/v1-records.md](docs/history/v1-records.md)。
